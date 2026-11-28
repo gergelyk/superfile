@@ -9,7 +9,7 @@ TESTROOT = Path("copy_ops")
 DIR1 = TESTROOT / "dir1"
 DIR2 = TESTROOT / "dir2"
 FILE1 = DIR1 / "file1.txt"
-FILE1_COPY1 = DIR1 / "file1(1).txt"
+FILE1_COPY1 = DIR1 / "file1-1.txt"
 FILE1_COPY2 = DIR2 / "file1.txt"
 
 

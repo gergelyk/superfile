@@ -128,6 +128,8 @@ func validateZipExtraction(t *testing.T, zipReader *zip.ReadCloser, expectedFile
 	}
 
 	for expectedFile, expectedContent := range expectedFiles {
+		// Zip entry names always use forward slashes
+		expectedFile = filepath.ToSlash(expectedFile)
 		foundContent, exists := foundFiles[expectedFile]
 		require.True(t, exists, "expected file %s should be found in ZIP", expectedFile)
 		if expectedContent != "" {

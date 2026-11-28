@@ -131,7 +131,7 @@ func checkZipName(dir, name string) error {
 	switch {
 	case name == "" || name == ".zip":
 		return errors.New("name cannot be empty")
-	case strings.ContainsRune(name, filepath.Separator) || name == "." || name == "..":
+	case strings.ContainsAny(name, "/"+string(filepath.Separator)) || name == "." || name == "..":
 		return errors.New("name cannot contain a path separator")
 	}
 	if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {

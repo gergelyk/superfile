@@ -7,7 +7,7 @@ import core.keys as keys
 
 TESTROOT = Path("copyw_ops")
 FILE1 = TESTROOT / "file1.txt"
-FILE1_COPY1 = TESTROOT / "file1(1).txt"
+FILE1_COPY1 = TESTROOT / "file1-1.txt"
 
 class CopyWTest(GenericTestImpl):
     """Testcase to validate copying with Ctrl+W shortcut 
