@@ -97,7 +97,8 @@ class GenericTestImpl(BaseTest):
         assert self.env.spf_mgr.is_spf_running(), "superfile is not running"
 
     def end_execution(self) -> None:
-        self.env.spf_mgr.send_special_input(keys.KEY_ESC)    
+        # Esc only deselects items in the file panel, Q quits
+        self.env.spf_mgr.send_text_input('Q')
         time.sleep(self.close_wait_time)
         self.logger.debug("Finished Execution")
 
