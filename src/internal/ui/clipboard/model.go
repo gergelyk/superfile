@@ -8,6 +8,7 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui"
 )
 
@@ -45,7 +46,11 @@ func (m *Model) Render() string {
 				// TODO: Avoid Lstat during render for performance
 				// Add IsDir/IsLink information in the item type or
 				// better use filepanel's Element strcut as-is
-				fileInfo, err := os.Lstat(m.items.items[i])
+				lstat := os.Lstat
+				if remote.IsPath(m.items.items[i]) {
+					lstat = remote.LstatCached
+				}
+				fileInfo, err := lstat(m.items.items[i])
 				if err != nil {
 					slog.Error("Clipboard render function get item state ", "error", err)
 					continue
@@ -79,6 +84,9 @@ func (m *Model) SetItems(items []string) {
 
 func (m *Model) pruneInaccessibleItems() {
 	m.items.items = slices.DeleteFunc(m.items.items, func(item string) bool {
+		if remote.IsPath(item) {
+			return !remote.Known(item)
+		}
 		if archive.Contains(item) {
 			return !archive.Exists(item)
 		}

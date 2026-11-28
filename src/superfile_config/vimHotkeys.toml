@@ -44,7 +44,7 @@ toggle_reverse_sort = ['R', '']
 
 #-- Focus Manipulation
 focus_on_process_bar = ['ctrl+p', '']
-focus_on_sidebar = ['ctrl+s', '']
+focus_on_sidebar = ['b', 'ctrl+s']
 focus_on_metadata = ['ctrl+d', '']
 
 #-- File/Dir Creation/Renaming
@@ -74,13 +74,15 @@ open_current_directory_with_editor = ['alt+e', '']
 open_with_editor = ['E', 'f4']
 
 #-- Other Actions
-pinned_directory = ['P', '']
+pinned_directory = ['B', '']
 toggle_dot_file = ['.', '']
 toggle_suffixes = [',', '']
 open_help_menu = ['?', '']
 open_spf_prompt = ['>', '']
 open_command_line = [':', '']
 open_zoxide = ['z', '']
+open_remote = ['s', '']
+refresh = ['ctrl+l', '']
 copy_path = ['Y', '']
 copy_present_working_directory = ['c', '']
 toggle_footer = ['ctrl+f', '']

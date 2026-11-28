@@ -1,6 +1,10 @@
 package helpmenu
 
-import "charm.land/bubbles/v2/textinput"
+import (
+	"charm.land/bubbles/v2/textinput"
+
+	"github.com/yorukot/superfile/src/internal/common"
+)
 
 type hotkeyType int
 
@@ -20,6 +24,7 @@ type Model struct {
 	data         []hotkeydata
 	filteredData []hotkeydata
 	searchBar    textinput.Model
+	searchSel    common.InputSelection
 }
 
 type hotkeydata struct {

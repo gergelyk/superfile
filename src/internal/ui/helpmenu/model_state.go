@@ -70,12 +70,13 @@ func (m *Model) handleNavKeys(msg string) {
 		m.Close()
 	case slices.Contains(common.Hotkeys.SearchBar, msg):
 		m.searchBar.Focus()
+		m.searchSel.SelectAll(&m.searchBar)
 	}
 }
 
 func (m *Model) HandleTeaMsg(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
-	if m.searchBar.Focused() {
+	if m.searchBar.Focused() && !m.searchSel.HandleKey(&m.searchBar, msg) {
 		m.searchBar, cmd = common.UpdateTextInput(m.searchBar, msg)
 	}
 	return cmd

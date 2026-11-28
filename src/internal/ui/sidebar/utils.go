@@ -8,7 +8,7 @@ import (
 
 // isDivider returns true if the directory is one of the section dividers.
 func (d directory) isDivider() bool {
-	return d == homeDividerDir || d == pinnedDividerDir || d == diskDividerDir
+	return d == homeDividerDir || d == pinnedDividerDir || d == remoteDividerDir || d == diskDividerDir
 }
 
 // requiredHeight returns the number of terminal lines required to render this item.
@@ -61,6 +61,7 @@ func (s *Model) SearchBarBlur() {
 // SearchBarFocus sets focus on the search bar
 func (s *Model) SearchBarFocus() {
 	s.searchBar.Focus()
+	s.searchSel.SelectAll(&s.searchBar)
 }
 
 // IsRenaming returns whether the sidebar is currently in renaming mode
@@ -76,20 +77,9 @@ func (s *Model) GetCurrentDirectoryLocation() string {
 	return s.directories[s.cursor].Location
 }
 
-// pinnedIndexRange calculates the start and end indices of the pinned directories section.
-// Returns (-1, -1) if the section is missing or empty.
-func (s *Model) pinnedIndexRange() (int, int) {
-	begin, end := -1, -1
-	for i, d := range s.directories {
-		if d.Section == utils.SidebarSectionPinned {
-			if begin == -1 {
-				begin = i
-			}
-			end = i
-		}
-	}
-
-	return begin, end
+// isPinnedSection tells if the directories of the section are user's pins, which can be renamed and unpinned
+func isPinnedSection(section string) bool {
+	return section == utils.SidebarSectionPinned || section == utils.SidebarSectionRemote
 }
 
 // GetWidth returns the current width of the sidebar.

@@ -1,12 +1,14 @@
 package filepanel
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/yorukot/superfile/src/internal/archive"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
@@ -29,12 +31,14 @@ func (m *Model) UpdateCurrentFilePanelDir(path string) error {
 	}
 
 	stat := os.Stat
-	if archive.IsLocation(path) {
+	if remote.IsPath(path) {
+		stat = remote.StatCached
+	} else if archive.IsLocation(path) {
 		stat = archive.Stat
 	}
-	if info, err := stat(path); err != nil {
+	if info, err := stat(path); err != nil && !errors.Is(err, remote.ErrLoading) {
 		return fmt.Errorf("%s : no such file or directory, stats err : %w", path, err)
-	} else if !info.IsDir() {
+	} else if err == nil && !info.IsDir() {
 		return fmt.Errorf("%s is not a directory", path)
 	}
 

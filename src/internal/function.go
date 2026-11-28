@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+
+	"github.com/yorukot/superfile/src/internal/remote"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -59,8 +61,24 @@ func checkFileNameValidity(name string) error {
 	}
 }
 
+// statPath works for both local and remote paths
+func statPath(p string) (os.FileInfo, error) {
+	if remote.IsPath(p) {
+		return remote.Lstat(p)
+	}
+	return os.Stat(p)
+}
+
+// statPathNow never waits for the network, and reports remote paths that are still loading as missing
+func statPathNow(p string) (os.FileInfo, error) {
+	if remote.IsPath(p) {
+		return remote.LstatCached(p)
+	}
+	return os.Stat(p)
+}
+
 func renameIfDuplicate(destination string) (string, error) {
-	if _, err := os.Stat(destination); os.IsNotExist(err) {
+	if _, err := statPath(destination); os.IsNotExist(err) {
 		return destination, nil
 	} else if err != nil {
 		return "", err
@@ -85,7 +103,7 @@ func renameIfDuplicate(destination string) (string, error) {
 	for i := counter; i < 10_000; i++ {
 		newName := fmt.Sprintf("%s-%d%s", name, i, ext)
 		newPath := filepath.Join(dir, newName)
-		if _, err := os.Stat(newPath); os.IsNotExist(err) {
+		if _, err := statPath(newPath); os.IsNotExist(err) {
 			return newPath, nil
 		}
 	}

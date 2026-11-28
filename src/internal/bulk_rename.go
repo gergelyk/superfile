@@ -11,6 +11,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
 )
@@ -104,7 +105,7 @@ func splitEditedLines(content string) []string {
 func (m *model) startBulkRename() tea.Cmd {
 	panel := m.getFocusedFilePanel()
 	paths := panel.GetSelectedLocationsSortedAsVisible()
-	if len(paths) < 2 { //nolint:mnd // bulk rename needs multiple items
+	if len(paths) < 2 || m.rejectRemote("Cannot rename") { //nolint:mnd // bulk rename needs multiple items
 		return nil
 	}
 	lines := make([]string, len(paths))
@@ -231,33 +232,5 @@ func (m *model) handleRenameSelection(panel *filepanel.Model, msg tea.Msg) bool 
 // handleNameSelection handles the keys while the name in the input is selected up to selectEnd.
 // It returns true if the key is fully handled and must not be passed to the input.
 func handleNameSelection(input *textinput.Model, selected *bool, selectEnd int, msg tea.Msg) bool {
-	if !*selected {
-		return false
-	}
-	key, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return false
-	}
-	runes := []rune(input.Value())
-	end := min(selectEnd, len(runes))
-	removeSelection := func() {
-		input.SetValue(string(runes[end:]))
-		input.SetCursor(0)
-	}
-	switch key.String() {
-	case "backspace", "delete":
-		removeSelection()
-	case "left", "home", "ctrl+left", "alt+left":
-		input.SetCursor(0)
-	case "right", "end", "ctrl+right", "alt+right":
-		input.SetCursor(end)
-	default:
-		if key.Text != "" {
-			removeSelection()
-			*selected = false
-		}
-		return false
-	}
-	*selected = false
-	return true
+	return common.HandleSelectionKey(input, selected, selectEnd, msg)
 }

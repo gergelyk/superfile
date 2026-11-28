@@ -15,6 +15,7 @@ import (
 	"github.com/yorukot/superfile/src/config/icon"
 	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/pkg/utils"
 
 	"charm.land/bubbles/v2/textinput"
@@ -29,6 +30,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/ui/preview"
 
 	variable "github.com/yorukot/superfile/src/config"
+	"github.com/yorukot/superfile/src/internal/ui/remotemodal"
 	zoxideui "github.com/yorukot/superfile/src/internal/ui/zoxide"
 	stringfunction "github.com/yorukot/superfile/src/pkg/string_function"
 )
@@ -91,6 +93,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Has to handle zoxide messages separately as they could be generated via
 	// zoxide update commands, or batched commands from textinput
 	// Cannot do it like processbar messages
+	case spinnerTickMsg:
+		m.spinnerTicking = false
+	case remote.UpdatedMsg:
+		m.fileModel.UpdateFilePanelsIfNeeded(true)
+		m.fileMetaData.SetBlank()
+	case remotemodal.ResultMsg:
+		updateCmd = m.handleRemoteResult(msg)
 	case zoxideui.UpdateMsg:
 		slog.Debug("Got ModelUpdate message", "id", msg.GetReqID())
 		updateCmd = msg.Apply(&m.zoxideModal)
@@ -121,7 +130,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	metadataCmd = tea.Batch(m.getMetadataCmd(), m.getSelectionUsageCmd())
 
 	return m, tea.Batch(sidebarCmd, helpMenuCmd, inputCmd, updateCmd,
-		panelCmd, metadataCmd, filePreviewCmd, resizeCmd)
+		panelCmd, metadataCmd, filePreviewCmd, resizeCmd, m.spinnerCmd())
 }
 
 func (m *model) handleMouseMsg(msg tea.MouseMsg) {
@@ -357,6 +366,8 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case m.spfError.IsOpen():
 		cmd = m.spfErrorModelOpenKey(msg.String())
+	case m.remoteModal.IsOpen():
+		cmd = m.remoteModal.HandleKey(msg)
 	case m.typingModal.open:
 		cmd = m.typingModalOpenKey(msg.String())
 	case m.promptModal.IsOpen():
@@ -392,6 +403,10 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd {
 	// If help menu is open
 	case m.helpMenu.IsOpen():
 		m.helpMenu.HandleKey(msg.String())
+
+	// Only navigation, the bookmark shortcuts and tab work in the focused sidebar
+	case m.focusPanel == sidebarFocus:
+		cmd = m.sidebarKey(msg.String())
 
 	// Esc deselects all items instead of quitting, when no modal is open
 	case msg.String() == "esc":
@@ -441,10 +456,14 @@ func (m *model) updateComponentState(msg tea.Msg) tea.Cmd {
 			focusPanel.Rename, cmd = common.UpdateTextInput(focusPanel.Rename, msg)
 		}
 	case focusPanel.SearchBar.Focused():
-		focusPanel.SearchBar, cmd = common.UpdateTextInput(focusPanel.SearchBar, msg)
+		if !focusPanel.SearchSel.HandleKey(&focusPanel.SearchBar, msg) {
+			focusPanel.SearchBar, cmd = common.UpdateTextInput(focusPanel.SearchBar, msg)
+		}
 	case m.regexRename != nil:
 		if in := m.regexRename.focused(); in != nil {
-			*in, cmd = common.UpdateTextInput(*in, msg)
+			if !m.regexRename.sel.HandleKey(in, msg) {
+				*in, cmd = common.UpdateTextInput(*in, msg)
+			}
 			m.regexRename.update()
 		}
 	case m.typingModal.open && m.typingModal.topDirFocused:
@@ -493,8 +512,7 @@ func (m *model) logAndExecuteAction(action common.ModelAction) (string, tea.Cmd,
 		return "", nil, nil
 	case common.ShellCommandAction:
 		// Shell commands are handled separately and don't return here
-		m.applyShellCommandAction(action.Command)
-		return "", nil, nil
+		return "", m.applyShellCommandAction(action.Command), nil
 	case common.SplitPanelAction:
 		cmd, err := m.splitPanel()
 		return "Panel successfully split", cmd, err
@@ -515,8 +533,17 @@ func (m *model) applyZoxideModalAction(action common.ModelAction) tea.Cmd {
 }
 
 // TODO : Move them around to appropriate places
-func (m *model) applyShellCommandAction(shellCommand string) {
+func (m *model) applyShellCommandAction(shellCommand string) tea.Cmd {
 	focusPanelDir := m.getFocusedFilePanel().Location
+
+	if remote.IsPath(focusPanelDir) {
+		// Runs on the server, without blocking the UI
+		reqID := m.nextIoReqCnt()
+		return func() tea.Msg {
+			retCode, output, err := remote.Exec(focusPanelDir, shellCommand, common.DefaultCommandTimeout)
+			return shellResultMsg{BaseMessage: BaseMessage{reqID: reqID}, retCode: retCode, output: output, err: err}
+		}
+	}
 
 	retCode, output, err := utils.ExecuteCommandInShell(common.DefaultCommandTimeout, focusPanelDir, shellCommand)
 
@@ -525,8 +552,29 @@ func (m *model) applyShellCommandAction(shellCommand string) {
 	if err != nil {
 		slog.Error("Command execution failed", "retCode", retCode,
 			"error", err, "output", output)
-		return
 	}
+	return nil
+}
+
+// shellResultMsg carries the results of a shell command that was run on a remote host
+type shellResultMsg struct {
+	BaseMessage
+
+	retCode int
+	output  string
+	err     error
+}
+
+func (msg shellResultMsg) ApplyToModel(m *model) tea.Cmd {
+	// The command may have changed files
+	remote.Invalidate()
+	if msg.err != nil {
+		slog.Error("Remote command execution failed", "error", msg.err)
+		m.promptModal.HandleSPFActionResults(false, msg.err.Error())
+		return nil
+	}
+	m.promptModal.HandleShellCommandResults(msg.retCode, msg.output)
+	return nil
 }
 
 // Create a new file panel and move focus onto it. All panel-creation goes
@@ -600,7 +648,7 @@ func (m *model) updateCurrentFilePanelDir(path string) error {
 
 // trackDirectoryWithZoxide adds the directory to zoxide database if zoxide is available and enabled
 func (m *model) trackDirectoryWithZoxide(path string) {
-	if !common.Config.ZoxideSupport || m.zClient == nil {
+	if !common.Config.ZoxideSupport || m.zClient == nil || remote.IsPath(path) {
 		return
 	}
 
@@ -680,6 +728,12 @@ func (m *model) updateRenderForOverlay(finalRender string) string {
 		return stringfunction.PlaceOverlay(overlayX, overlayY, promptModal, finalRender)
 	}
 
+	if m.remoteModal.IsOpen() {
+		overlayX := m.fullWidth/common.CenterDivisor - m.remoteModal.GetWidth()/common.CenterDivisor
+		overlayY := m.fullHeight/common.CenterDivisor - m.remoteModal.GetHeight()/common.CenterDivisor
+		return stringfunction.PlaceOverlay(overlayX, overlayY, m.remoteModal.Render(), finalRender)
+	}
+
 	if m.zoxideModal.IsOpen() {
 		zoxideModal := m.zoxideModalRender()
 		overlayX := m.fullWidth/common.CenterDivisor - m.zoxideModal.GetWidth()/common.CenterDivisor
@@ -736,7 +790,7 @@ func (m *model) mainComponentsRender() string {
 	fileModel := m.fileModel.Render()
 	mainPanel := fileModel
 	if m.sidebarVisible() {
-		mainPanel = lipgloss.JoinHorizontal(0, m.sidebarRender(), fileModel)
+		mainPanel = lipgloss.JoinHorizontal(0, fileModel, m.sidebarRender())
 	}
 
 	if !m.toggleFooter {
@@ -763,6 +817,7 @@ func (m *model) quitSuperfile(cdOnQuit bool) {
 		_ = et.Close()
 	}
 	m.fileModel.FilePreview.CleanUp()
+	remote.CleanUp()
 
 	m.saveLastPanels()
 
@@ -770,6 +825,10 @@ func (m *model) quitSuperfile(cdOnQuit bool) {
 	currentDir := m.getFocusedFilePanel().Location
 	if arch, _, ok := archive.Split(currentDir); ok {
 		currentDir = filepath.Dir(arch)
+	}
+	if remote.IsPath(currentDir) {
+		// A shell cannot cd to a remote location
+		currentDir = m.lastLocalDir()
 	}
 	variable.SetLastDir(currentDir)
 
@@ -791,12 +850,33 @@ func (m *model) nextIoReqCnt() int {
 	return int(res)
 }
 
+// lastLocalDir returns the location of the first local panel, or the home directory
+func (m *model) lastLocalDir() string {
+	for i := range m.fileModel.FilePanels {
+		if loc := m.fileModel.FilePanels[i].Location; !remote.IsPath(loc) {
+			return loc
+		}
+	}
+	return variable.HomeDir
+}
+
 // saveLastPanels persists the panel locations so they can be restored on next start
 func (m *model) saveLastPanels() {
 	previewOpen := m.fileModel.FilePreview.IsOpen()
 	state := lastPanelsState{Focused: m.fileModel.FocusedPanelIndex, PreviewOpen: &previewOpen}
 	for i := range m.fileModel.FilePanels {
+		// Remote sessions are not restored
+		if remote.IsPath(m.fileModel.FilePanels[i].Location) {
+			if i <= state.Focused && state.Focused > 0 {
+				state.Focused--
+			}
+			continue
+		}
 		state.Panels = append(state.Panels, m.fileModel.FilePanels[i].Location)
+	}
+	if len(state.Panels) == 0 {
+		state.Panels = []string{m.lastLocalDir()}
+		state.Focused = 0
 	}
 	data, err := json.Marshal(state)
 	if err == nil {
@@ -805,4 +885,16 @@ func (m *model) saveLastPanels() {
 	if err != nil {
 		slog.Error("Error during writing last panels file", "error", err)
 	}
+}
+
+// spinnerTickMsg re-renders the loading spinners
+type spinnerTickMsg struct{}
+
+// spinnerCmd keeps the UI redrawing while something loads in the background
+func (m *model) spinnerCmd() tea.Cmd {
+	if m.spinnerTicking || !remote.AnyLoading() {
+		return nil
+	}
+	m.spinnerTicking = true
+	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return spinnerTickMsg{} })
 }

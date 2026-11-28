@@ -145,8 +145,8 @@ sidebar_width = 20
 auto_hide_sidebar = false
 
 #-- Sidebar Section Order
-# Order of sidebar sections (valid values: "home", "pinned", "disks")
-# Only enabled sections will be displayed
+# Order of sidebar sections (valid values: "home", "pinned", "remote", "disks")
+# Only enabled sections will be displayed. If "remote" is not listed, it is shown right after "pinned"
 sidebar_sections = ["home", "pinned", "disks"]
 
 #-- Border
@@ -182,6 +182,10 @@ enable_md5_checksum = false
 #-- Zoxide Support - Smart directory navigation!
 # Requires: zoxide
 zoxide_support = false
+
+#-- Remote (ssh) directory cache
+# Cached listings are shown immediately and re-read in the background after this many seconds
+remote_cache_seconds = 2
 
 #-- File opening rules
 # Map file extensions to commands used to open them.

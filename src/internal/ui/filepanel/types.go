@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
 
+	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
 )
 
@@ -45,6 +46,7 @@ type Model struct {
 	RenameSelected     bool // name up to RenameSelectEnd is selected; typing replaces it
 	RenameSelectEnd    int  // selection end in runes. The file extension is not selected
 	SearchBar          textinput.Model
+	SearchSel          common.InputSelection
 	LastTimeGetElement time.Time
 	TargetFile         string             // filename to position cursor on after load
 	columns            []columnDefinition // columns for rendering

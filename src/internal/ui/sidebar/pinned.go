@@ -3,9 +3,11 @@ package sidebar
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
@@ -60,30 +62,35 @@ func (mgr *PinnedManager) Save(dirs []directory) error {
 	return nil
 }
 
-// Toggle adds or removes a directory from the pinned directories list
-func (mgr *PinnedManager) Toggle(dir string) error {
+// Add pins a directory. It does nothing if the directory is already pinned.
+func (mgr *PinnedManager) Add(dir string, customName string) error {
 	dirs := mgr.Load()
-	unPinned := false
-
-	for i, other := range dirs {
-		if other.Location == dir {
-			dirs = append(dirs[:i], dirs[i+1:]...)
-			unPinned = true
-			break
-		}
+	if slices.ContainsFunc(dirs, func(d directory) bool { return d.Location == dir }) {
+		return nil
 	}
-
-	if !unPinned {
-		dirs = append(dirs, directory{
-			Location: dir,
-			Name:     filepath.Base(dir),
-		})
+	name := filepath.Base(dir)
+	if remote.IsPath(dir) {
+		name = remote.Label(dir)
 	}
-
+	if customName != "" {
+		name = customName
+	}
+	dirs = append(dirs, directory{
+		Location: dir,
+		Name:     name,
+	})
 	if err := mgr.Save(dirs); err != nil {
 		return fmt.Errorf("error saving pinned directories: %w", err)
 	}
+	return nil
+}
 
+// Remove unpins a directory. It does nothing if the directory is not pinned.
+func (mgr *PinnedManager) Remove(dir string) error {
+	dirs := slices.DeleteFunc(mgr.Load(), func(d directory) bool { return d.Location == dir })
+	if err := mgr.Save(dirs); err != nil {
+		return fmt.Errorf("error saving pinned directories: %w", err)
+	}
 	return nil
 }
 
@@ -91,7 +98,10 @@ func (mgr *PinnedManager) Toggle(dir string) error {
 func (mgr *PinnedManager) Clean(dirs []directory) []directory {
 	cleanedDirs := make([]directory, 0, len(dirs))
 	for _, dir := range dirs {
-		if _, err := os.Stat(dir.Location); err == nil {
+		// Remote locations cannot be checked without connecting
+		if remote.IsPath(dir.Location) {
+			cleanedDirs = append(cleanedDirs, dir)
+		} else if _, err := os.Stat(dir.Location); err == nil {
 			cleanedDirs = append(cleanedDirs, dir)
 		} else if !os.IsNotExist(err) {
 			slog.Warn("error while checking pinned directory", "directory", dir.Location, "error", err)

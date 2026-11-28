@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/filemodel"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/internal/ui/spferror"
@@ -51,13 +52,21 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		}
 
 	case slices.Contains(common.Hotkeys.ListJumpUp, msg):
-		if m.focusPanel == nonePanelFocus {
+		switch m.focusPanel {
+		case nonePanelFocus:
 			m.getFocusedFilePanel().JumpUp()
+		case sidebarFocus:
+			m.sidebarModel.JumpUp()
+		case processBarFocus, metadataFocus:
 		}
 
 	case slices.Contains(common.Hotkeys.ListJumpDown, msg):
-		if m.focusPanel == nonePanelFocus {
+		switch m.focusPanel {
+		case nonePanelFocus:
 			m.getFocusedFilePanel().JumpDown()
+		case sidebarFocus:
+			m.sidebarModel.JumpDown()
+		case processBarFocus, metadataFocus:
 		}
 
 	case slices.Contains(common.Hotkeys.PageUp, msg):
@@ -66,8 +75,10 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.fileMetaData.PgUp()
 		case nonePanelFocus:
 			m.getFocusedFilePanel().PgUp()
-		case processBarFocus, sidebarFocus:
-			// These panels have no page scrolling, so page keys do nothing.
+		case sidebarFocus:
+			m.sidebarModel.SectionUp()
+		case processBarFocus:
+			// The process bar has no page scrolling.
 		}
 
 	case slices.Contains(common.Hotkeys.PageDown, msg):
@@ -76,8 +87,10 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.fileMetaData.PgDown()
 		case nonePanelFocus:
 			m.getFocusedFilePanel().PgDown()
-		case processBarFocus, sidebarFocus:
-			// These panels have no page scrolling, so page keys do nothing.
+		case sidebarFocus:
+			m.sidebarModel.SectionDown()
+		case processBarFocus:
+			// The process bar has no page scrolling.
 		}
 
 	case slices.Contains(common.Hotkeys.NextFilePanel, msg):
@@ -87,6 +100,7 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		case processBarFocus, metadataFocus:
 			m.setRegionFocus(nonePanelFocus)
 		case sidebarFocus:
+			m.focusOnSideBar()
 		}
 
 	case slices.Contains(common.Hotkeys.PreviousFilePanel, msg):
@@ -119,6 +133,11 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.OpenDirInRightPanel, msg):
 		return m.openDirInAdjacentPanel(1)
 	case slices.Contains(common.Hotkeys.ToggleFilePreviewPanel, msg):
+		if remote.IsPath(m.getFocusedFilePanel().Location) {
+			m.showNotify("Preview is not available for remote files",
+				"Select a file and press "+strings.Join(common.Hotkeys.ViewFile[:1], "")+" to view it", notify.NoAction)
+			return nil
+		}
 		return m.fileModel.ToggleFilePreviewPanel()
 
 	case slices.Contains(common.Hotkeys.FocusOnSidebar, msg):
@@ -167,6 +186,12 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		m.promptModal.Open(true)
 	case slices.Contains(common.Hotkeys.OpenSPFPrompt, msg):
 		m.promptModal.Open(false)
+	case slices.Contains(common.Hotkeys.Refresh, msg):
+		remote.Invalidate()
+		m.fileModel.UpdateFilePanelsIfNeeded(true)
+		m.fileMetaData.SetBlank()
+	case slices.Contains(common.Hotkeys.OpenRemote, msg):
+		return m.openRemoteModal(remote.Host{}, "")
 	case slices.Contains(common.Hotkeys.OpenZoxide, msg):
 		return m.zoxideModal.Open()
 
@@ -223,8 +248,7 @@ func panelTransferTarget(msg string) (int, bool) {
 func (m *model) normalAndBrowserModeKey(msg string) tea.Cmd {
 	// if not focus on the filepanel return
 	if !m.getFocusedFilePanel().IsFocused {
-		m.unfocusedFilePanelKey(msg)
-		return nil
+		return m.unfocusedFilePanelKey(msg)
 	}
 	if m.filePanelSelectionKey(msg) {
 		return nil
@@ -270,24 +294,29 @@ func (m *model) metadataKey(msg string) {
 	}
 }
 
-func (m *model) unfocusedFilePanelKey(msg string) {
+func (m *model) unfocusedFilePanelKey(msg string) tea.Cmd {
 	if m.focusPanel == metadataFocus {
 		m.metadataKey(msg)
-		return
+		return nil
 	}
 	if m.focusPanel != sidebarFocus {
-		return
+		return nil
 	}
 
+	var cmd tea.Cmd
 	if slices.Contains(common.Hotkeys.Confirm, msg) {
-		m.sidebarSelectDirectory()
+		cmd = m.sidebarSelectDirectory()
 	}
 	if slices.Contains(common.Hotkeys.FilePanelItemRename, msg) {
 		m.sidebarModel.PinnedItemRename()
 	}
+	if slices.Contains(common.Hotkeys.DeleteItems, msg) {
+		m.askUnpinSelected()
+	}
 	if slices.Contains(common.Hotkeys.SearchBar, msg) {
 		m.sidebarSearchBarFocus()
 	}
+	return cmd
 }
 
 func (m *model) filePanelSelectModeKey(msg string) tea.Cmd {
@@ -296,7 +325,7 @@ func (m *model) filePanelSelectModeKey(msg string) tea.Cmd {
 	switch {
 	case slices.Contains(common.Hotkeys.Confirm, msg):
 		panel.ResetSelected()
-		m.enterPanel()
+		return m.enterPanel()
 	case slices.Contains(common.Hotkeys.ParentDirectory, msg):
 		panel.ResetSelected()
 		m.parentDirectory()
@@ -333,7 +362,7 @@ func (m *model) filePanelSelectModeKey(msg string) tea.Cmd {
 func (m *model) filePanelNormalModeKey(msg string) tea.Cmd {
 	switch {
 	case slices.Contains(common.Hotkeys.Confirm, msg):
-		m.enterPanel()
+		return m.enterPanel()
 	case slices.Contains(common.Hotkeys.ParentDirectory, msg):
 		m.parentDirectory()
 	case slices.Contains(common.Hotkeys.HomeDirectory, msg):
@@ -370,6 +399,10 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 	case m.typingModal.topDirFocused && isSpaceKey(msg):
 		m.typingModal.zipTopDir = !m.typingModal.zipTopDir
 	case slices.Contains(common.Hotkeys.ConfirmTyping, msg):
+		if m.typingModal.pinLocation != "" {
+			m.confirmPinName()
+			return nil
+		}
 		if m.typingModal.zipSources != nil {
 			return m.confirmZipName()
 		}
@@ -418,6 +451,8 @@ func (m *model) handleNotifyModelCancel(action notify.ConfirmActionType) tea.Cmd
 		return m.reopenBulkRenameEditor()
 	case notify.QuitAction:
 		m.modelQuitState = notQuitting
+	case notify.UnpinAction:
+		m.pendingUnpin = ""
 	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction:
 		// Do nothing
 	default:
@@ -433,7 +468,7 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 	case notify.PermanentDeleteAction:
 		return m.getDeleteCmd(true)
 	case notify.RenameAction:
-		m.confirmRename()
+		return m.confirmRename()
 	case notify.BulkRenameAction:
 		m.applyBulkRename()
 	case notify.TransferAction:
@@ -442,6 +477,8 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 		return m.reopenBulkRenameEditor()
 	case notify.QuitAction:
 		m.modelQuitState = quitConfirmationReceived
+	case notify.UnpinAction:
+		m.confirmUnpin()
 	case notify.NoAction, notify.SymlinkAction:
 		// Ignore
 	default:
@@ -516,7 +553,7 @@ func (m *model) renamingKey(msg string) tea.Cmd {
 		if m.IsRenamingConflicting() {
 			return m.warnModalForRenaming()
 		}
-		m.confirmRename()
+		return m.confirmRename()
 	}
 
 	return nil

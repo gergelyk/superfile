@@ -16,6 +16,11 @@ var pinnedDividerDir = directory{ //nolint: gochecknoglobals // This is more lik
 	Location: "Pinned+-*/=?",
 }
 
+var remoteDividerDir = directory{ //nolint: gochecknoglobals // This is more like a const.
+	Name:     "",
+	Location: "Remote+-*/=?",
+}
+
 var diskDividerDir = directory{ //nolint: gochecknoglobals // This is more like a const.
 	Name:     "",
 	Location: "Disks+-*/=?",
@@ -26,12 +31,14 @@ var defaultSectionSlice = []string{ //nolint: gochecknoglobals // This is more l
 }
 
 // superfile logo + blank line + search bar
-const sideBarInitialHeight = 3
+const sideBarInitialHeight = 1
 
 // UI dimension constants for sidebar
 const (
+	defaultJumpScrollSize = 5
+
 	// searchBarPadding is the total padding for search bar (borders + prompt + extra char)
-	searchBarPadding = 5 // 2 (borders) + 2 (prompt) + 1 (extra char)
+	searchBarPadding = 7 // 2 (borders) + 2 (indent, like the rows) + 2 (prompt) + 1 (extra char)
 
 	directoryCapacityForDividers = 2
 
@@ -40,4 +47,13 @@ const (
 
 	minHeight = 5
 	minWidth  = 7
+)
+
+const (
+	sidebarTitle      = "Bookmarks"
+	sidebarReturnHint = "Tab -> return"
+
+	// Total widths needed to show the title and the hint in the border without truncating them
+	minTitleSidebarWidth      = 16
+	minReturnHintSidebarWidth = 18
 )

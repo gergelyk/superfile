@@ -42,21 +42,24 @@ const (
 )
 
 var (
-	SideBarSuperfileTitle string
-	SideBarHomeDivider    string
-	SideBarPinnedDivider  string
-	SideBarDisksDivider   string
-	SideBarNoneText       string
+	SideBarHomeDivider   string
+	SideBarPinnedDivider string
+	SideBarRemoteDivider string
+	SideBarDisksDivider  string
+	SideBarNoneText      string
 
 	ProcessBarNoneText string
 	ClipboardNoneText  string
 
 	FilePanelTopDirectoryIcon string
 	FilePanelNoneText         string
+	FilePanelEmptyText        string
+	FilePanelLoadingText      string
 
 	FilePreviewNoFileInfoText               string
 	FilePreviewNoContentText                string
 	FilePreviewUnsupportedFormatText        string
+	FilePreviewRemoteText                   string
 	FilePreviewUnsupportedFileMode          string
 	FilePreviewDirectoryUnreadableText      string
 	FilePreviewEmptyText                    string
@@ -128,13 +131,14 @@ func wrapFilePreviewErrorMsg(msg string) string {
 // This should be called after theme and icons are initialized.
 func LoadPrerenderedVariables() {
 	divider := " " + strings.Repeat("─", SidebarDividerLength)
-	SideBarSuperfileTitle = SidebarTitleStyle.Render(" " + icon.SuperfileIcon + icon.Space + "superfile")
 	SideBarHomeDivider = SidebarTitleStyle.Render(icon.Home+icon.Space+"Home") + SidebarDividerStyle.Render(divider)
 	SideBarPinnedDivider = SidebarTitleStyle.Render(
 		icon.Pinned+icon.Space+"Pinned",
 	) + SidebarDividerStyle.Render(
 		divider,
 	)
+	SideBarRemoteDivider = SidebarTitleStyle.Render(icon.Pinned+icon.Space+"Remotes") +
+		SidebarDividerStyle.Render(divider)
 	SideBarDisksDivider = SidebarTitleStyle.Render(icon.Disk+icon.Space+"Disks") + SidebarDividerStyle.Render(divider)
 
 	SideBarNoneText = SidebarStyle.Render(" " + icon.Error + icon.Space + "None")
@@ -143,12 +147,15 @@ func LoadPrerenderedVariables() {
 	ClipboardNoneText = " " + icon.Error + icon.Space + " No content in clipboard"
 
 	FilePanelTopDirectoryIcon = FilePanelTopDirectoryIconStyle.Render(" " + icon.Directory + icon.Space)
+	FilePanelEmptyText = FilePanelStyle.Render(" (empty)")
+	FilePanelLoadingText = FilePanelStyle.Render(" (loading...)")
 	FilePanelNoneText = FilePanelStyle.Render(" " + icon.Error + icon.Space + "No such file or directory")
 
 	FilePreviewNoContentText = wrapFilePreviewErrorMsg(
 		"No content to preview")
 	FilePreviewNoFileInfoText = wrapFilePreviewErrorMsg(
 		"Could not get file info")
+	FilePreviewRemoteText = wrapFilePreviewErrorMsg("No preview for remote files, press " + firstHotkey(Hotkeys.ViewFile) + " to view")
 	FilePreviewUnsupportedFormatText = wrapFilePreviewErrorMsg(
 		"Unsupported formats")
 	FilePreviewUnsupportedFileMode = wrapFilePreviewErrorMsg(
@@ -190,4 +197,11 @@ func LoadPrerenderedVariables() {
 	ModalConfirmInputText = ModalConfirm.Render(" (" + Hotkeys.ConfirmTyping[0] + ") Confirm ")
 	ModalCancelInputText = ModalCancel.Render(" (" + Hotkeys.QuitKeys()[0] + ") Cancel ")
 	ModalInputSpacingText = lipgloss.NewStyle().Background(ModalBGColor).Render("           ")
+}
+
+func firstHotkey(keys []string) string {
+	if len(keys) == 0 {
+		return "the view key"
+	}
+	return keys[0]
 }

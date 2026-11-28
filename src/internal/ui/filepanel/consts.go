@@ -7,6 +7,8 @@ import (
 )
 
 const (
+	remoteMinReRenderTime = 500 * time.Millisecond
+
 	contentPadding = 3 // Title + Searchbar + middle border line
 	MinHeight      = contentPadding + common.BorderPadding + 1
 	MinWidth       = 18 // minimal width for rename input to render

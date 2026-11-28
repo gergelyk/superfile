@@ -18,6 +18,9 @@ const (
 
 // startSymlink asks how to link the items in the clipboard
 func (m *model) startSymlink() {
+	if m.rejectRemote("Cannot create symlink") {
+		return
+	}
 	items := m.clipboard.PruneInaccessibleItemsAndGet()
 	if len(items) == 0 {
 		m.showNotify("Cannot create symlink", "The clipboard is empty.", notify.NoAction)

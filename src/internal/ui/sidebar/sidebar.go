@@ -12,9 +12,8 @@ import (
 
 // PinnedItemRename initiates the rename process for the currently selected pinned directory.
 func (s *Model) PinnedItemRename() {
-	pinnedBegin, pinnedEnd := s.pinnedIndexRange()
 	// We have not selected a pinned directory, rename is not allowed
-	if s.cursor < pinnedBegin || s.cursor > pinnedEnd {
+	if s.SelectedPinnedLocation() == "" {
 		return
 	}
 
@@ -23,6 +22,7 @@ func (s *Model) PinnedItemRename() {
 
 	s.renaming = true
 	s.rename = common.GeneratePinnedRenameTextInput(cursorPos, s.directories[s.cursor].Name)
+	s.renameSel.SelectAll(&s.rename)
 }
 
 // CancelSidebarRename aborts the rename process for a pinned directory.
@@ -60,9 +60,13 @@ func (s *Model) ConfirmSidebarRename() {
 func (s *Model) UpdateState(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	if s.renaming {
-		s.rename, cmd = common.UpdateTextInput(s.rename, msg)
+		if !s.renameSel.HandleKey(&s.rename, msg) {
+			s.rename, cmd = common.UpdateTextInput(s.rename, msg)
+		}
 	} else if s.searchBar.Focused() {
-		s.searchBar, cmd = common.UpdateTextInput(s.searchBar, msg)
+		if !s.searchSel.HandleKey(&s.searchBar, msg) {
+			s.searchBar, cmd = common.UpdateTextInput(s.searchBar, msg)
+		}
 	}
 
 	if s.cursor < 0 {
@@ -99,9 +103,23 @@ func (s *Model) UpdateDirectories() {
 	}
 }
 
-// TogglePinnedDirectory adds or removes a directory from the pinned list.
-func (s *Model) TogglePinnedDirectory(dir string) error {
-	return s.pinnedMgr.Toggle(dir)
+// PinDirectory adds a directory to the pinned list.
+func (s *Model) PinDirectory(dir string, name string) error {
+	return s.pinnedMgr.Add(dir, name)
+}
+
+// UnpinDirectory removes a directory from the pinned list.
+func (s *Model) UnpinDirectory(dir string) error {
+	return s.pinnedMgr.Remove(dir)
+}
+
+// SelectedPinnedLocation returns the location of the pinned directory under the cursor,
+// or "" if the cursor is not on a pinned directory.
+func (s *Model) SelectedPinnedLocation() string {
+	if s.isCursorInvalid() || !isPinnedSection(s.directories[s.cursor].Section) {
+		return ""
+	}
+	return s.directories[s.cursor].Location
 }
 
 // New initializes and returns a new Model for the sidebar correctly set up with configuration.
@@ -124,7 +142,7 @@ func New() Model {
 	}
 
 	s.directories = getDirectories(&pinnedMgr, s.sections)
-	s.searchBar.SetWidth(s.width - common.BorderPadding - searchBarPadding)
-	s.searchBar.Placeholder = "(" + common.Hotkeys.SearchBar[0] + ")" + " Search"
+	s.searchBar.SetWidth(max(s.width-common.BorderPadding-searchBarPadding, 1))
+	s.searchBar.Placeholder = "Search (" + common.Hotkeys.SearchBar[0] + ")"
 	return s
 }

@@ -63,6 +63,11 @@ func dimmedColor(fg color.Color, bg color.Color) color.Color {
 
 // CursorRowBackground returns the background for the row with the cursor, a bit different from
 // the panel background. It returns nil if the colors are not known.
+func SidebarCursorRowBackground() color.Color {
+	const cursorRowPercent = 10
+	return mixColors(SidebarFGColor, SidebarBGColor, cursorRowPercent)
+}
+
 func CursorRowBackground() color.Color {
 	const cursorRowPercent = 10 // share of the foreground that is mixed in
 	return mixColors(FilePanelFGColor, FilePanelBGColor, cursorRowPercent)

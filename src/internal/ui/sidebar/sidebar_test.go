@@ -23,6 +23,7 @@ func TestPinnedItemRenameUsesStoredNameWithoutVisualIcon(t *testing.T) {
 		nil,
 		getPinnedDirectoriesWithIcon(&pinnedMgr),
 		nil,
+		nil,
 		[]string{utils.SidebarSectionPinned},
 	)
 	require.Len(t, sidebar.directories, 1)
@@ -47,6 +48,7 @@ func TestConfirmSidebarRenameDoesNotPersistVisualIcon(t *testing.T) {
 	sidebar.directories = formDirctorySlice(
 		nil,
 		getPinnedDirectoriesWithIcon(&pinnedMgr),
+		nil,
 		nil,
 		[]string{utils.SidebarSectionPinned},
 	)

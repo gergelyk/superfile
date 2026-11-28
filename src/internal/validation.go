@@ -89,9 +89,9 @@ func (m *model) validateLayout() error { //nolint:gocognit // cumilation of vali
 		}
 
 		// Validate search bar width matches panel width minus padding
-		if panel.SearchBar.Width() != panel.GetWidth()-common.InnerPadding {
+		if panel.SearchBar.Width() != panel.GetWidth()-common.InnerPadding-1 {
 			return fmt.Errorf("file panel %v search bar width mismatch: expected %v, got %v",
-				i, panel.GetWidth()-common.InnerPadding, panel.SearchBar.Width())
+				i, panel.GetWidth()-common.InnerPadding-1, panel.SearchBar.Width())
 		}
 	}
 
@@ -291,9 +291,9 @@ func (m *model) validateFinalRender() error {
 	if m.sidebarVisible() {
 		sidebarPos := compPosition{
 			stRow:  0,
-			stCol:  0,
+			stCol:  m.fileModel.Width,
 			endRow: m.sidebarModel.GetHeight() - 1,
-			endCol: m.sidebarModel.GetWidth() - 1,
+			endCol: m.fileModel.Width + m.sidebarModel.GetWidth() - 1,
 		}
 		// Note: This wont work when any overlay model is open
 		if err := m.validateComponentPlacement(lines, sidebarPos, true); err != nil {
@@ -302,7 +302,6 @@ func (m *model) validateFinalRender() error {
 	}
 
 	filePanelColStart := 0
-	filePanelColStart += m.sidebarTotalWidth()
 	if m.fileModel.FilePreview.IsOpen() {
 		filePanelColStart += m.fileModel.ExpectedPreviewWidth
 	}
@@ -325,8 +324,8 @@ func (m *model) validateFinalRender() error {
 		previewPanelPos := compPosition{
 			stRow:  0,
 			endRow: m.mainPanelHeight + 1,
-			stCol:  m.sidebarTotalWidth(),
-			endCol: m.sidebarTotalWidth() + m.fileModel.ExpectedPreviewWidth - 1,
+			stCol:  0,
+			endCol: m.fileModel.ExpectedPreviewWidth - 1,
 		}
 		if err := m.validateComponentPlacement(
 			lines,
@@ -428,5 +427,5 @@ type compPosition struct {
 func (m *model) IsOverlayModelOpen() bool {
 	return m.zoxideModal.IsOpen() || m.helpMenu.IsOpen() || m.promptModal.IsOpen() ||
 		m.sortModal.IsOpen() || m.editorPicker.IsOpen() || m.firstUse || m.typingModal.open ||
-		m.notifyModel.IsOpen()
+		m.notifyModel.IsOpen() || m.remoteModal.IsOpen()
 }

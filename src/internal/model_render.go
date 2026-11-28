@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 
 	"charm.land/lipgloss/v2"
 
@@ -78,7 +79,13 @@ func (m *model) typineModalRender() string {
 			common.TruncateTextBeginning(previewPath, common.ModalWidth-common.InnerPadding, "..."),
 		) + "\n"
 
+	if m.typingModal.pinLocation != "" {
+		previewPath = remote.Label(m.typingModal.pinLocation)
+	}
 	confirmLabel := "Create"
+	if m.typingModal.pinLocation != "" {
+		confirmLabel = "Pin"
+	}
 	if m.typingModal.zipSources != nil {
 		confirmLabel = "Zip"
 	}
@@ -148,10 +155,11 @@ func (m *model) typingModalInputView() string {
 	if !m.typingModal.nameSelected {
 		return m.typingModal.textInput.View()
 	}
+	inputStyle := common.ModalInputStyle(true)
 	runes := []rune(m.typingModal.textInput.Value())
 	end := min(m.typingModal.nameSelectEnd, len(runes))
 	return m.typingModal.textInput.Prompt + common.RenameSelectionStyle.Render(string(runes[:end])) +
-		common.ModalStyle.Render(string(runes[end:]))
+		inputStyle.Render(string(runes[end:]))
 }
 
 // leftAligned fills the line to the width of the modal, which centers its content otherwise

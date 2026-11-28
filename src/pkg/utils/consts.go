@@ -26,6 +26,7 @@ const (
 	// Sidebar sections
 	SidebarSectionHome   = "home"
 	SidebarSectionPinned = "pinned"
+	SidebarSectionRemote = "remote"
 	SidebarSectionDisks  = "disks"
 
 	TabWidth = 4 // Standard tab expansion width

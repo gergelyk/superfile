@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 )
 
 // Usage is the cumulative size of a set of files and directories.
@@ -24,6 +25,10 @@ type Usage struct {
 func DiskUsage(paths []string) Usage {
 	res := Usage{Count: len(paths)}
 	for _, path := range paths {
+		if remote.IsPath(path) {
+			// Walking a remote tree would need a lot of requests
+			continue
+		}
 		walkErr := filepath.WalkDir(path, func(_ string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				slog.Debug("Disk usage walk error", "error", err)

@@ -12,7 +12,7 @@ import (
 
 func (m *Model) Render() string {
 	r := ui.HelpMenuRenderer(m.height, m.width)
-	r.AddLines(" " + m.searchBar.View())
+	r.AddLines(" " + m.searchSel.View(m.searchBar))
 	r.AddLines("") // one-line separation between searchbar and content
 
 	// TODO : This computation should not happen at render time. Move this to update

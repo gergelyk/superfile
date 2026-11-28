@@ -2,24 +2,77 @@ package internal
 
 import (
 	"log/slog"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
+	"github.com/yorukot/superfile/src/internal/ui/notify"
 )
 
-// Pinned directory
+// Pin the current directory
 func (m *model) pinnedDirectory() {
-	panel := m.getFocusedFilePanel()
-	err := m.sidebarModel.TogglePinnedDirectory(panel.Location)
-	if err != nil {
-		slog.Error("Error while toggling pinned directory", "error", err)
+	loc := m.getFocusedFilePanel().Location
+	name := filepath.Base(loc)
+	if remote.IsPath(loc) {
+		name = remote.Label(loc)
+	}
+	// The bookmarks pane is shown first, then the dialog asks for the name
+	if m.focusPanel != sidebarFocus {
+		m.focusOnSideBar()
+	}
+	m.typingModal.location = loc
+	m.typingModal.pinLocation = loc
+	m.typingModal.zipSources = nil
+	m.typingModal.open = true
+	m.typingModal.err = ""
+	m.typingModal.topDirFocused = false
+	m.typingModal.textInput = common.GenerateNewFileTextInput()
+	m.typingModal.textInput.Placeholder = "name of the bookmark"
+	m.typingModal.textInput.SetValue(name)
+	m.typingModal.nameSelectEnd = len([]rune(name))
+	m.typingModal.nameSelected = true
+	m.typingModal.textInput.SetCursor(m.typingModal.nameSelectEnd)
+	m.firstTextInput = true
+}
+
+// confirmPinName pins the location with the typed name and shows the pinned pane
+func (m *model) confirmPinName() {
+	name := strings.TrimSpace(m.typingModal.textInput.Value())
+	loc := m.typingModal.pinLocation
+	m.cancelTypingModal()
+	if err := m.sidebarModel.PinDirectory(loc, name); err != nil {
+		slog.Error("Error while pinning directory", "error", err)
+		return
 	}
 }
 
-// Focus on sidebar
+// Ask for confirmation before unpinning the directory selected in the sidebar
+func (m *model) askUnpinSelected() {
+	loc := m.sidebarModel.SelectedPinnedLocation()
+	if loc == "" {
+		return
+	}
+	m.pendingUnpin = loc
+	m.notifyModel = notify.New(true, "Unpin directory",
+		"Remove "+loc+" from pinned directories?", notify.UnpinAction)
+}
+
+func (m *model) confirmUnpin() {
+	if m.pendingUnpin == "" {
+		return
+	}
+	if err := m.sidebarModel.UnpinDirectory(m.pendingUnpin); err != nil {
+		slog.Error("Error while unpinning directory", "error", err)
+	}
+	m.pendingUnpin = ""
+}
+
 func (m *model) focusOnSideBar() {
-	if common.Config.SidebarWidth == 0 {
+	if common.Config.SidebarWidth == 0 || m.sidebarModel.NoActualDir() {
 		return
 	}
 	if m.focusPanel == sidebarFocus {
@@ -119,4 +172,35 @@ func (m *model) anyModalOpen() bool {
 	return m.spfError.IsOpen() || m.helpMenu.IsOpen() || m.promptModal.IsOpen() ||
 		m.zoxideModal.IsOpen() || m.editorPicker.IsOpen() || m.sortModal.IsOpen() ||
 		m.notifyModel.IsOpen() || m.typingModal.open || m.regexRename != nil
+}
+
+// sidebarKey handles the keys while the bookmarks pane is focused. All the other keys are inactive.
+func (m *model) sidebarKey(msg string) tea.Cmd {
+	switch {
+	case slices.Contains(common.Hotkeys.ListUp, msg):
+		m.sidebarModel.ListUp()
+	case slices.Contains(common.Hotkeys.ListDown, msg):
+		m.sidebarModel.ListDown()
+	case slices.Contains(common.Hotkeys.PageUp, msg):
+		m.sidebarModel.SectionUp()
+	case slices.Contains(common.Hotkeys.PageDown, msg):
+		m.sidebarModel.SectionDown()
+	case slices.Contains(common.Hotkeys.ListJumpUp, msg), msg == "K":
+		m.sidebarModel.JumpUp()
+	case slices.Contains(common.Hotkeys.ListJumpDown, msg), msg == "J":
+		m.sidebarModel.JumpDown()
+	case msg == "tab", msg == "esc":
+		m.focusOnSideBar()
+	case slices.Contains(common.Hotkeys.Confirm, msg):
+		return m.sidebarSelectDirectory()
+	case slices.Contains(common.Hotkeys.FilePanelItemRename, msg):
+		m.sidebarModel.PinnedItemRename()
+	case slices.Contains(common.Hotkeys.DeleteItems, msg):
+		m.askUnpinSelected()
+	case slices.Contains(common.Hotkeys.SearchBar, msg):
+		m.sidebarSearchBarFocus()
+	case m.sidebarModel.SelectShortcut(msg):
+		return m.sidebarSelectDirectory()
+	}
+	return nil
 }

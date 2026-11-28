@@ -14,6 +14,7 @@ import (
 
 	"github.com/yorukot/superfile/src/config/icon"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui"
 	"github.com/yorukot/superfile/src/internal/ui/rendering"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
@@ -40,7 +41,7 @@ func PanelNumberLabel(index int) string {
 func (m *Model) Render(focused bool, index int) string {
 	r := ui.FilePanelRenderer(m.height, m.width, focused)
 	r.SetBorderTopRightLabel(PanelNumberLabel(index))
-	r.SetBorderTitleCentered(m.getFreeSpaceText())
+	r.SetBorderTitleCentered(m.getTitleText())
 
 	m.renderTopBar(r)
 	m.renderSearchBar(r)
@@ -59,6 +60,27 @@ func (m *Model) renderTopBar(r *rendering.Renderer) {
 	r.AddSection()
 }
 
+var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+
+const spinnerFrameDuration = 100 * time.Millisecond
+
+// getTitleText shows the loading state of a remote panel, or the free space of a local one
+func (m *Model) getTitleText() string {
+	if !remote.IsPath(m.Location) {
+		return m.getFreeSpaceText()
+	}
+	loading, cached := remote.DirStatus(m.Location)
+	var parts []string
+	if loading {
+		frame := int(time.Now().UnixMilli()/spinnerFrameDuration.Milliseconds()) % len(spinnerFrames)
+		parts = append(parts, spinnerFrames[frame])
+	}
+	if cached {
+		parts = append(parts, "(cached)")
+	}
+	return strings.Join(parts, " ")
+}
+
 // getFreeSpaceText returns text like "12.3 GiB free" for the filesystem of the panel's location.
 func (m *Model) getFreeSpaceText() string {
 	if m.freeSpaceLocation == m.Location && time.Since(m.freeSpaceUpdated) < freeSpaceRefreshInterval {
@@ -74,7 +96,13 @@ func (m *Model) getFreeSpaceText() string {
 }
 
 func (m *Model) renderSearchBar(r *rendering.Renderer) {
-	r.AddLines(" " + m.SearchBar.View())
+	// Indented like the icons of the files, which depends on the select boxes and the suffix column
+	indent := emptyCursor + " " + strings.Repeat(" ", ansi.StringWidth(m.renderSelectBox(false)))
+	if common.SuffixMode == common.SuffixLeft {
+		extWidth, _ := m.visibleSuffixLayout()
+		indent += strings.Repeat(" ", extWidth+1)
+	}
+	r.AddLines(ansi.Truncate(indent+m.SearchSel.View(m.SearchBar), max(m.GetContentWidth(), 1), ""))
 }
 
 // TODO : Unit test this
@@ -112,7 +140,7 @@ func (m *Model) renderColumnHeaders(r *rendering.Renderer) {
 
 func (m *Model) renderFileEntries(r *rendering.Renderer) {
 	if m.Empty() {
-		r.AddLines(common.FilePanelNoneText)
+		r.AddLines(m.emptyText())
 		return
 	}
 	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
@@ -206,5 +234,22 @@ func (m *Model) renderRenameInput() string {
 	runes := []rune(m.Rename.Value())
 	end := min(m.RenameSelectEnd, len(runes))
 	return prefix + common.RenameSelectionStyle.Render(string(runes[:end])) +
-		common.ModalStyle.Render(string(runes[end:]))
+		common.ModalInputStyle(true).Render(string(runes[end:]))
+}
+
+// emptyText tells why the panel has no elements
+func (m *Model) emptyText() string {
+	if remote.IsPath(m.Location) {
+		switch {
+		case !remote.DirKnown(m.Location):
+			return common.FilePanelLoadingText
+		case remote.DirErr(m.Location) != nil:
+			return common.FilePanelNoneText
+		}
+		return common.FilePanelEmptyText
+	}
+	if info, err := os.Stat(m.Location); err == nil && info.IsDir() {
+		return common.FilePanelEmptyText
+	}
+	return common.FilePanelNoneText
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/adrg/xdg"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 
 	"github.com/yorukot/superfile/src/pkg/utils"
 
@@ -43,14 +44,44 @@ func fuzzySearch(query string, dirs []directory) []directory {
 
 // getDirectories returns the list of directories to display in the sidebar.
 func getDirectories(pinnedMgr *PinnedManager, sections []string) []directory {
+	sections = withRemoteSection(sections)
+	pinned, remotes := loadPinned(pinnedMgr, sections)
 	return formDirctorySlice(
 		loadIfEnabled(sections, utils.SidebarSectionHome, getWellKnownDirectories),
-		loadIfEnabled(sections, utils.SidebarSectionPinned, func() []directory {
-			return getPinnedDirectoriesWithIcon(pinnedMgr)
-		}),
+		pinned,
+		remotes,
 		loadIfEnabled(sections, utils.SidebarSectionDisks, getExternalMediaFolders),
 		sections,
 	)
+}
+
+// withRemoteSection places the remote section after the pinned one, if the config does not mention it
+func withRemoteSection(sections []string) []string {
+	if slices.Contains(sections, utils.SidebarSectionRemote) {
+		return sections
+	}
+	idx := slices.Index(sections, utils.SidebarSectionPinned)
+	if idx < 0 {
+		return sections
+	}
+	res := slices.Clone(sections)
+	return slices.Insert(res, idx+1, utils.SidebarSectionRemote)
+}
+
+// loadPinned loads the pins and splits them into local directories and remote locations
+func loadPinned(pinnedMgr *PinnedManager, sections []string) ([]directory, []directory) {
+	if !slices.Contains(sections, utils.SidebarSectionPinned) && !slices.Contains(sections, utils.SidebarSectionRemote) {
+		return nil, nil
+	}
+	var local, remotes []directory
+	for _, d := range getPinnedDirectoriesWithIcon(pinnedMgr) {
+		if remote.IsPath(d.Location) {
+			remotes = append(remotes, d)
+		} else {
+			local = append(local, d)
+		}
+	}
+	return local, remotes
 }
 
 // loadIfEnabled skips the (possibly slow) lookup for sections that are not displayed.
@@ -100,11 +131,12 @@ func getPinnedDirectoriesWithIcon(pinnedMgr *PinnedManager) []directory {
 
 // getFilteredDirectories returns a list of directories that match the fuzzy search query across all sections.
 func getFilteredDirectories(query string, pinnedMgr *PinnedManager, sections []string) []directory {
+	sections = withRemoteSection(sections)
+	pinned, remotes := loadPinned(pinnedMgr, sections)
 	return formDirctorySlice(
 		fuzzySearch(query, loadIfEnabled(sections, utils.SidebarSectionHome, getWellKnownDirectories)),
-		fuzzySearch(query, loadIfEnabled(sections, utils.SidebarSectionPinned, func() []directory {
-			return getPinnedDirectoriesWithIcon(pinnedMgr)
-		})),
+		fuzzySearch(query, pinned),
+		fuzzySearch(query, remotes),
 		fuzzySearch(query, loadIfEnabled(sections, utils.SidebarSectionDisks, getExternalMediaFolders)),
 		sections,
 	)
@@ -113,8 +145,9 @@ func getFilteredDirectories(query string, pinnedMgr *PinnedManager, sections []s
 // formDirctorySlice assembles the final list of directories for the sidebar based on the configured sections.
 // It ensures that dividers are only added between non-empty sections.
 func formDirctorySlice(homeDirectories []directory, pinnedDirectories []directory,
-	diskDirectories []directory, sections []string) []directory {
-	totalCapacity := len(homeDirectories) + len(pinnedDirectories) + len(diskDirectories) + directoryCapacityForDividers
+	remoteDirectories []directory, diskDirectories []directory, sections []string) []directory {
+	totalCapacity := len(homeDirectories) + len(pinnedDirectories) + len(remoteDirectories) +
+		len(diskDirectories) + directoryCapacityForDividers
 	directories := make([]directory, 0, totalCapacity)
 
 	for _, section := range sections {
@@ -123,11 +156,14 @@ func formDirctorySlice(homeDirectories []directory, pinnedDirectories []director
 			directories = appendSection(directories, utils.SidebarSectionHome, homeDividerDir, homeDirectories)
 		case utils.SidebarSectionPinned:
 			directories = appendSection(directories, utils.SidebarSectionPinned, pinnedDividerDir, pinnedDirectories)
+		case utils.SidebarSectionRemote:
+			directories = appendSection(directories, utils.SidebarSectionRemote, remoteDividerDir, remoteDirectories)
 		case utils.SidebarSectionDisks:
 			directories = appendSection(directories, utils.SidebarSectionDisks, diskDividerDir, diskDirectories)
 		}
 	}
 
+	assignShortcuts(directories)
 	return directories
 }
 

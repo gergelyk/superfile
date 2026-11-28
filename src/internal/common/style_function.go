@@ -136,7 +136,7 @@ func setTextInputStyles(ti *textinput.Model, textStyle, placeholderStyle lipglos
 func GenerateSearchBar() textinput.Model {
 	ti := textinput.New()
 	ti.Prompt = FilePanelTopDirectoryIconStyle.Render(icon.Search + icon.Space)
-	ti.Placeholder = "(" + Hotkeys.SearchBar[0] + ") Type something"
+	ti.Placeholder = "Search (" + Hotkeys.SearchBar[0] + ")"
 	setTextInputStyles(&ti, FilePanelStyle, FilePanelStyle)
 	ti.Blur()
 	ti.CharLimit = 156
@@ -156,7 +156,7 @@ func GeneratePromptTextInput() textinput.Model {
 func GenerateNewFileTextInput() textinput.Model {
 	t := textinput.New()
 	t.Placeholder = "Add \"" + string(filepath.Separator) + "\" transcend folders"
-	setTextInputStyles(&t, ModalStyle, ModalStyle)
+	setTextInputStyles(&t, ModalInputStyle(true), ModalInputStyle(true).Faint(true))
 	t.Focus()
 	t.CharLimit = 156
 	//nolint:mnd // modal width minus padding
@@ -169,7 +169,7 @@ func GenerateRenameTextInput(width int, cursorPos int, defaultValue string) text
 	// The file panel draws the part before the text, to keep the name where it was
 	ti.Prompt = ""
 	ti.Placeholder = "New name"
-	setTextInputStyles(&ti, ModalStyle, ModalStyle)
+	setTextInputStyles(&ti, ModalInputStyle(true), ModalInputStyle(true).Faint(true))
 	ti.SetValue(defaultValue)
 	ti.SetCursor(cursorPos)
 	ti.Focus()

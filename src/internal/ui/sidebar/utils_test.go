@@ -12,7 +12,7 @@ import (
 func defaultTestModel(cursor int, renderIndex int, height int,
 	cntHome int, cntPinned int, cntDisk int) Model {
 	return testModel(cursor, renderIndex, height, defaultSectionSlice,
-		formDirctorySlice(dirSlice(cntHome), dirSlice(cntPinned), dirSlice(cntDisk), defaultSectionSlice))
+		formDirctorySlice(dirSlice(cntHome), dirSlice(cntPinned), nil, dirSlice(cntDisk), defaultSectionSlice))
 }
 
 func testModel(cursor int, renderIndex int, height int, sections []string,
@@ -183,6 +183,7 @@ func TestSidebarSectionsVisibility(t *testing.T) {
 			dirs := formDirctorySlice(
 				dirSlice(tt.homeDirs),
 				dirSlice(tt.pinnedDirs),
+				nil,
 				dirSlice(tt.diskDirs),
 				tt.sections,
 			)
@@ -203,4 +204,15 @@ func TestSidebarSectionsVisibility(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRemoteSectionAfterPinned(t *testing.T) {
+	dirs := formDirctorySlice(nil,
+		[]directory{{Location: "/a", Name: "a"}},
+		[]directory{{Location: "/.spf-ssh/u@h:22/x", Name: "u@h:/x"}},
+		nil, withRemoteSection([]string{"home", "pinned", "disks"}))
+	assert.Len(t, dirs, 3)
+	assert.Equal(t, "pinned", dirs[0].Section)
+	assert.Equal(t, "remote", dirs[2].Section)
+	assert.True(t, isPinnedSection(dirs[2].Section))
 }

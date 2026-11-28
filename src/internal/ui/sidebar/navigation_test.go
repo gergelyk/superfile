@@ -73,7 +73,7 @@ func Test_lastRenderIndex(t *testing.T) {
 
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding)
+			tt.sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding - testReservedRows)
 
 			result := tt.sidebar.lastRenderedIndex(tt.startIndex)
 			assert.Equal(t, tt.expectedLastIndex, result,
@@ -215,7 +215,7 @@ func Test_firstRenderIndex(t *testing.T) {
 
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding)
+			tt.sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding - testReservedRows)
 			result := tt.sidebar.firstRenderedIndex(tt.endIndex)
 			assert.Equal(t, tt.expectedFirstIndex, result,
 				"firstRenderedIndex failed: %s", tt.explanation)
@@ -304,7 +304,7 @@ func Test_updateRenderIndex(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create a copy of the sidebar to avoid modifying the original
 			sidebar := tt.sidebar
-			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding)
+			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding - testReservedRows)
 
 			// Update render index
 			sidebar.updateRenderIndex()
@@ -380,7 +380,7 @@ func Test_listUp(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create a copy of the sidebar to avoid modifying the original
 			sidebar := tt.sidebar
-			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding)
+			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding - testReservedRows)
 
 			// Call the function to test
 			sidebar.ListUp()
@@ -474,7 +474,7 @@ func Test_listDown(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create a copy of the sidebar to avoid modifying the original
 			sidebar := tt.sidebar
-			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding)
+			sidebar.SetHeight(tt.mainPanelHeight + common.BorderPadding - testReservedRows)
 			// Call the function to test
 			sidebar.ListDown()
 
@@ -485,4 +485,53 @@ func Test_listDown(t *testing.T) {
 				"listDown render index: %s", tt.explanation)
 		})
 	}
+}
+
+func TestSectionAndJumpNavigation(t *testing.T) {
+	d := func(name string) directory { return directory{Name: name, Location: "/" + name} }
+	s := Model{
+		directories: []directory{homeDividerDir, d("a"), d("b"), d("c"), pinnedDividerDir, d("p"), d("q"), diskDividerDir, d("x")},
+		height:      50,
+		cursor:      1,
+	}
+
+	s.SectionDown()
+	assert.Equal(t, 5, s.cursor)
+	s.SectionDown()
+	assert.Equal(t, 8, s.cursor)
+	s.SectionDown()
+	assert.Equal(t, 8, s.cursor)
+	s.SectionUp()
+	assert.Equal(t, 5, s.cursor)
+	s.SectionUp()
+	assert.Equal(t, 1, s.cursor)
+
+	// From the middle of a section, the jump goes to the start of the previous section
+	s.cursor = 6
+	s.SectionUp()
+	assert.Equal(t, 1, s.cursor)
+
+	// Dividers are skipped, and the default jump is 5 items
+	s.JumpDown()
+	assert.Equal(t, 8, s.cursor)
+	s.JumpUp()
+	assert.Equal(t, 1, s.cursor)
+}
+
+// The expected values were written when the title took two more rows than today
+const testReservedRows = 2
+
+func TestSectionUpReachesUnnamedFirstSection(t *testing.T) {
+	d := func(name string) directory { return directory{Name: name, Location: "/" + name} }
+	s := Model{
+		directories: []directory{d("a"), d("b"), pinnedDividerDir, d("p"), d("q")},
+		height:      50,
+		cursor:      3,
+	}
+	s.SectionUp()
+	assert.Equal(t, 0, s.cursor)
+	s.SectionUp()
+	assert.Equal(t, 0, s.cursor)
+	s.SectionDown()
+	assert.Equal(t, 3, s.cursor)
 }

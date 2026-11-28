@@ -2,7 +2,6 @@ package internal
 
 import (
 	"fmt"
-	"image/color"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -35,6 +34,7 @@ type regexRenameState struct {
 	tab     int // caseTab or regexTab
 	caseIdx int // index in common.NameCases, used in the case tab
 	pattern textinput.Model
+	sel     common.InputSelection
 	replace textinput.Model
 	field   int // 0 - pattern, 1 - replacement, 2 - the suffixes checkbox
 	// suffixes makes the expression apply to the extension too, not only to the name before it
@@ -83,6 +83,9 @@ func (m *model) openRenameDialog() {
 	if len(paths) == 0 {
 		return
 	}
+	if m.rejectRemote("Cannot rename") {
+		return
+	}
 	if archive.IsLocation(panel.Location) {
 		m.showNotify("Cannot rename", "Regex rename is not supported inside archives", notify.NoAction)
 		return
@@ -97,6 +100,7 @@ func (m *model) openRenameDialog() {
 	st.replace.Placeholder = "replacement, e.g. ${1}_x"
 	st.replace.SetValue("${1}")
 	st.update()
+	st.sel.SelectAll(&st.pattern)
 	m.regexRename = st
 	m.firstTextInput = true
 }
@@ -122,6 +126,7 @@ func (st *regexRenameState) switchField(delta int) {
 	st.field = (st.field + delta + regexRenameFields) % regexRenameFields
 	if in := st.focused(); in != nil {
 		in.Focus()
+		st.sel.SelectAll(in)
 	}
 }
 
@@ -132,6 +137,7 @@ func (st *regexRenameState) switchTab(delta int) {
 	st.tab = (st.tab + delta + renameTabs) % renameTabs
 	if in := st.focused(); in != nil {
 		in.Focus()
+		st.sel.SelectAll(in)
 	}
 	st.update()
 }
@@ -226,9 +232,9 @@ func (st *regexRenameState) render(maxWidth int) (string, int, int) {
 	} else {
 		inputWidth := width - common.BorderPadding - len(" Replace  ") - 1
 		lines = append(lines, common.ModalStyle.Render(" Find     ")+
-			renderRenameInput(&st.pattern, st.field == 0, inputWidth))
+			common.RenderModalInput(&st.pattern, st.field == 0, &st.sel, inputWidth))
 		lines = append(lines, common.ModalStyle.Render(" Replace  ")+
-			renderRenameInput(&st.replace, st.field == 1, inputWidth))
+			common.RenderModalInput(&st.replace, st.field == 1, &st.sel, inputWidth))
 		box := "[ ]"
 		if st.suffixes {
 			box = "[x]"
@@ -275,35 +281,6 @@ func (st *regexRenameState) topBorder(width int) string {
 	}
 	title := common.Config.BorderMiddleRight + " " + strings.Join(parts, " ") + " " + common.Config.BorderMiddleLeft
 	return title + strings.Repeat(common.Config.BorderTop, max(0, width-utf8.RuneCountInString(title)))
-}
-
-// blendColors moves from towards to by the given ratio, so the result is a bit different from from
-func blendColors(from, to color.Color, ratio float64) color.Color {
-	const maxChannel = 0xffff
-	r1, g1, b1, _ := from.RGBA()
-	r2, g2, b2, _ := to.RGBA()
-	mix := func(a, b uint32) uint32 {
-		return uint32(float64(a)+(float64(b)-float64(a))*ratio) * 0xff / maxChannel
-	}
-	return lipgloss.Color(fmt.Sprintf("#%02x%02x%02x", mix(r1, r2), mix(g1, g2), mix(b1, b2)))
-}
-
-// renderRenameInput draws the input on its own background, the focused one is highlighted.
-// The virtual cursor is off, so the focus is only shown by the colors.
-func renderRenameInput(in *textinput.Model, focused bool, width int) string {
-	const unfocusedMix, focusedMix = 0.12, 0.22
-	style := lipgloss.NewStyle().Foreground(common.ModalFGColor).
-		Background(blendColors(common.ModalBGColor, common.ModalFGColor, unfocusedMix))
-	if focused {
-		style = style.Foreground(common.ModalTitleStyle.GetForeground()).Bold(true).
-			Background(blendColors(common.ModalBGColor, common.ModalFGColor, focusedMix))
-	}
-	styles := in.Styles()
-	styles.Focused.Text, styles.Blurred.Text = style, style
-	styles.Focused.Placeholder, styles.Blurred.Placeholder = style.Faint(true), style.Faint(true)
-	in.SetStyles(styles)
-	in.SetWidth(width)
-	return style.Width(width).Render(in.View())
 }
 
 func isListUp(msg string) bool {

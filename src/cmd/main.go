@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/pkg/utils"
 
 	tea "charm.land/bubbletea/v2"
@@ -159,6 +160,8 @@ func spfAppAction(_ context.Context, c *cli.Command) error {
 	firstUse := checkFirstUse()
 
 	p := tea.NewProgram(internal.InitialModel(firstPanelPaths, previewOpen, firstUse))
+	remote.SetCacheTTL(time.Duration(common.Config.RemoteCacheSeconds) * time.Second)
+	remote.SetNotifier(func() { p.Send(remote.UpdatedMsg{}) })
 	if _, err := p.Run(); err != nil {
 		utils.PrintfAndExitf("Alas, there's been an error: %v", err)
 	}

@@ -126,3 +126,82 @@ func (s *Model) updateRenderIndex() {
 	slog.Error("Unexpected situation in updateRenderIndex", "cursor", s.cursor,
 		"renderIndex", s.renderIndex, "directory count", len(s.directories))
 }
+
+// moveBy moves the cursor by n directories (skipping dividers), stopping at the first or last one
+func (s *Model) moveBy(n int) {
+	if s.NoActualDir() {
+		return
+	}
+	step := 1
+	if n < 0 {
+		step = -1
+		n = -n
+	}
+	for ; n > 0; n-- {
+		next := s.cursor + step
+		for next >= 0 && next < len(s.directories) && s.directories[next].isDivider() {
+			next += step
+		}
+		if next < 0 || next >= len(s.directories) {
+			break
+		}
+		s.cursor = next
+	}
+	s.updateRenderIndex()
+}
+
+// JumpUp moves the cursor up by the configured jump size, like in the file panel
+func (s *Model) JumpUp() { s.moveBy(-jumpSize()) }
+
+// JumpDown moves the cursor down by the configured jump size, like in the file panel
+func (s *Model) JumpDown() { s.moveBy(jumpSize()) }
+
+func jumpSize() int {
+	if common.Config.JumpScrollSize <= 0 {
+		return defaultJumpScrollSize
+	}
+	return common.Config.JumpScrollSize
+}
+
+// sectionStarts returns the indexes of the first directory of every section
+func (s *Model) sectionStarts() []int {
+	var starts []int
+	for i := range s.directories {
+		// The first section has no divider
+		if s.directories[i].isDivider() {
+			continue
+		}
+		if i == 0 || s.directories[i-1].isDivider() {
+			starts = append(starts, i)
+		}
+	}
+	return starts
+}
+
+// SectionUp moves the cursor to the first directory of the previous section
+func (s *Model) SectionUp() {
+	starts := s.sectionStarts()
+	if len(starts) == 0 {
+		return
+	}
+	current := 0
+	for i, start := range starts {
+		if start > s.cursor {
+			break
+		}
+		current = i
+	}
+	s.cursor = starts[max(current-1, 0)]
+	s.updateRenderIndex()
+}
+
+// SectionDown moves the cursor to the first directory of the next section
+func (s *Model) SectionDown() {
+	for _, start := range s.sectionStarts() {
+		if start > s.cursor {
+			s.cursor = start
+			s.updateRenderIndex()
+			return
+		}
+	}
+}

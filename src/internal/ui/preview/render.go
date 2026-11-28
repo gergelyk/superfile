@@ -19,6 +19,7 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui"
 	"github.com/yorukot/superfile/src/internal/ui/rendering"
 )
@@ -27,7 +28,11 @@ import (
 const maxArchivePreviewSize = 20 << 20
 
 func renderDirectoryPreview(r *rendering.Renderer, itemPath string, previewHeight int) string {
-	files, err := archive.ReadDir(itemPath)
+	readDir := archive.ReadDir
+	if remote.IsPath(itemPath) {
+		readDir = remote.ReadDir
+	}
+	files, err := readDir(itemPath)
 	if err != nil {
 		slog.Error("Error render directory preview", "error", err)
 		r.AddLines(common.FilePreviewDirectoryUnreadableText)
@@ -184,7 +189,13 @@ func (m *Model) RenderWithPath(
 
 	var fileInfo fs.FileInfo
 	var infoErr error
-	if archive.Contains(itemPath) {
+	if remote.IsPath(itemPath) {
+		fileInfo, infoErr = remote.Stat(itemPath)
+		// Files are not downloaded just for a preview
+		if infoErr == nil && !fileInfo.IsDir() {
+			return r.AddLines(common.FilePreviewRemoteText).Render(), kittyClear
+		}
+	} else if archive.Contains(itemPath) {
 		fileInfo, infoErr = archive.Stat(itemPath)
 		if infoErr == nil && fileInfo.Mode().IsRegular() {
 			if fileInfo.Size() > maxArchivePreviewSize {

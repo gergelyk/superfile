@@ -12,4 +12,5 @@ const (
 	TransferAction
 	BulkRenameRetryAction
 	SymlinkAction
+	UnpinAction
 )

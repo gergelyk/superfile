@@ -23,6 +23,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 
 	"github.com/yorukot/superfile/src/internal/ui/prompt"
+	"github.com/yorukot/superfile/src/internal/ui/remotemodal"
 	zoxideui "github.com/yorukot/superfile/src/internal/ui/zoxide"
 )
 
@@ -53,6 +54,8 @@ const (
 // issues like race conditions and whatnot, which are hidden since we are creating
 // new model in each tea update.
 type model struct {
+	spinnerTicking bool
+
 	// Main Panels
 	fileModel       filemodel.Model
 	sidebarModel    sidebar.Model
@@ -67,11 +70,13 @@ type model struct {
 	bulkRename      *bulkRenameState
 	regexRename     *regexRenameState
 	pendingTransfer *pendingTransfer
+	pendingUnpin    string
 	pendingSymlinks []string
 	typingModal     typingModal
 	helpMenu        helpmenu.Model
 	promptModal     prompt.Model
 	zoxideModal     zoxideui.Model
+	remoteModal     remotemodal.Model
 	sortModal       sortmodel.Model
 	editorPicker    editorpicker.Model
 	pendingEditors  []editors.Editor
@@ -117,6 +122,8 @@ type typingModal struct {
 	textInput textinput.Model
 	// zipSources is set when the modal asks for the name of a zip file instead of a new item name
 	zipSources []string
+	// pinLocation is set when the modal asks for the name of a bookmark for that location
+	pinLocation string
 	// The name up to nameSelectEnd (runes) is selected, typing replaces it
 	nameSelected  bool
 	nameSelectEnd int

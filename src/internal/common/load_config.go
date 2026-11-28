@@ -54,6 +54,10 @@ func LoadConfigFile() {
 }
 
 func ValidateConfig(c *ConfigType) error {
+	if c.RemoteCacheSeconds < 0 {
+		return errors.New(LoadConfigError("remote_cache_seconds", "Remote cache seconds must not be negative."))
+	}
+
 	if (c.FilePreviewWidth > 10 || c.FilePreviewWidth < 2) && c.FilePreviewWidth != 0 {
 		return errors.New(
 			LoadConfigError("file_preview_width", "File preview width must be 2–10, or 0 to disable preview."),
@@ -67,11 +71,12 @@ func ValidateConfig(c *ConfigType) error {
 	for _, order := range c.SidebarSections {
 		if order != utils.SidebarSectionHome &&
 			order != utils.SidebarSectionPinned &&
+			order != utils.SidebarSectionRemote &&
 			order != utils.SidebarSectionDisks {
 			return errors.New(
 				LoadConfigError(
 					"sidebar_sections",
-					"Sidebar sections contain an unsupported value. Allowed values are: home, pinned, disks.",
+					"Sidebar sections contain an unsupported value. Allowed values are: home, pinned, remote, disks.",
 				),
 			)
 		}

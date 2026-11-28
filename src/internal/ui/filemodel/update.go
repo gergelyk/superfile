@@ -1,6 +1,7 @@
 package filemodel
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -8,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/internal/ui/preview"
 )
@@ -26,7 +28,7 @@ func (m *Model) OpenDirInAdjacentPanel(delta int, location string) (tea.Cmd, err
 	if m.PanelCount() >= m.MaxFilePanel {
 		return nil, ErrMaximumPanelCount
 	}
-	if _, err := os.Stat(location); err != nil {
+	if _, err := statLocation(location); err != nil {
 		return nil, fmt.Errorf("cannot access location : %s", location)
 	}
 
@@ -57,7 +59,7 @@ func (m *Model) createFilePanelAt(location string, index int) (tea.Cmd, error) {
 		return nil, ErrMaximumPanelCount
 	}
 
-	if _, err := os.Stat(location); err != nil {
+	if _, err := statLocation(location); err != nil {
 		return nil, fmt.Errorf("cannot access location : %s", location)
 	}
 
@@ -82,6 +84,9 @@ func (m *Model) CloseFilePanel() (tea.Cmd, error) {
 		return nil, ErrMinimumPanelCount
 	}
 
+	if remote.IsPath(m.FilePanels[m.FocusedPanelIndex].Location) {
+		remote.ClearCache()
+	}
 	m.FilePanels = append(m.FilePanels[:m.FocusedPanelIndex],
 		m.FilePanels[m.FocusedPanelIndex+1:]...)
 
@@ -151,8 +156,8 @@ func (m *Model) GetFilePreviewCmd(forcePreviewRender bool) tea.Cmd {
 	// Note: Must save the dimensions for the closure of the Cmd to avoid
 	// problems
 	width := m.ExpectedPreviewWidth
-	// The preview is the leftmost panel, so only the sidebar is left of it
-	fullModalWidth := m.SidebarTotalWidth + width
+	// The preview is the leftmost panel and the sidebar is on the right
+	fullModalWidth := width
 	height := m.Height
 
 	reqCnt := m.ioReqCnt
@@ -176,4 +181,17 @@ func (m *Model) UpdateFilePanelsIfNeeded(force bool) {
 	for i := range m.FilePanels {
 		m.FilePanels[i].UpdateElementsIfNeeded(force, m.DisplayDotFiles)
 	}
+}
+
+// statLocation works for both local and remote locations
+func statLocation(location string) (os.FileInfo, error) {
+	if remote.IsPath(location) {
+		info, err := remote.StatCached(location)
+		if errors.Is(err, remote.ErrLoading) {
+			// Not known yet. The panel shows the error if it turns out wrong.
+			return nil, nil //nolint:nilnil // intentionally unknown
+		}
+		return info, err
+	}
+	return os.Stat(location)
 }

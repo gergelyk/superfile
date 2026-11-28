@@ -9,8 +9,8 @@ import (
 
 	"github.com/fvbommel/sortorder"
 
-	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
 )
 
@@ -67,13 +67,17 @@ func getSizeOrderingFunc(elements []Element, reversed bool) sliceOrderFunc {
 		// This needs to be improved, and we should sort by actual size only
 		// Repeated recursive read would be slow, so we could cache
 		if elements[i].Directory && elements[j].Directory {
-			filesI, err := archive.ReadDir(elements[i].Location)
+			// Counting the children would need a request per directory
+			if remote.IsPath(elements[i].Location) {
+				return elements[i].Name < elements[j].Name != reversed
+			}
+			filesI, err := readDir(elements[i].Location)
 			// No need of early return, we only call len() on filesI, so nil would
 			// just result in 0
 			if err != nil {
 				slog.Error("Error when reading directory during sort", "error", err)
 			}
-			filesJ, err := archive.ReadDir(elements[j].Location)
+			filesJ, err := readDir(elements[j].Location)
 			if err != nil {
 				slog.Error("Error when reading directory during sort", "error", err)
 			}
@@ -137,7 +141,12 @@ func sortFileElement(sortKind sortmodel.SortKind, reversed bool, dirEntries []os
 // Symlinks to directories are to be identified as directories
 func isSymlinkToDir(location string, info os.FileInfo, name string) bool {
 	if info.Mode()&os.ModeSymlink != 0 {
-		targetInfo, errStat := os.Stat(filepath.Join(location, name))
+		target := filepath.Join(location, name)
+		stat := os.Stat
+		if remote.IsPath(target) {
+			stat = remote.StatCached
+		}
+		targetInfo, errStat := stat(target)
 		return errStat == nil && targetInfo.IsDir()
 	}
 	return false

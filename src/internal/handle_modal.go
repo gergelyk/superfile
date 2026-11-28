@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/yorukot/superfile/src/internal/archive"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
 	"github.com/yorukot/superfile/src/internal/ui/processbar"
@@ -21,6 +22,7 @@ func (m *model) cancelTypingModal() {
 	m.typingModal.textInput.Blur()
 	m.typingModal.open = false
 	m.typingModal.zipSources = nil
+	m.typingModal.pinLocation = ""
 	m.typingModal.nameSelected = false
 	m.typingModal.topDirFocused = false
 	m.typingModal.err = ""
@@ -33,6 +35,13 @@ func createItem(location, item string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(location, item)
+	if remote.IsPath(location) {
+		if !strings.HasSuffix(item, string(filepath.Separator)) {
+			path, _ = renameIfDuplicate(path)
+			return path, remote.CreateFile(path)
+		}
+		return path, remote.MkdirAll(path)
+	}
 	if archive.IsLocation(location) {
 		if !strings.HasSuffix(item, string(filepath.Separator)) {
 			return "", errors.New("only directories can be created inside an archive")
@@ -148,36 +157,49 @@ func (m *model) cancelRename() {
 }
 
 // Connfirm rename file or directory
-func (m *model) confirmRename() {
+func (m *model) confirmRename() tea.Cmd {
 	panel := m.getFocusedFilePanel()
 
 	// Although we dont expect this to happen based on our current flow
 	// Just adding it here to be safe
 	if panel.Empty() {
 		slog.Error("confirmRename called on empty panel")
-		return
+		return nil
 	}
 
 	oldPath := panel.GetFocusedItem().Location
 	newPath := filepath.Join(panel.Location, panel.Rename.Value())
 
-	// Rename the file
-	rename := os.Rename
-	if archive.Contains(oldPath) {
-		rename = archive.Rename
-	}
-	err := rename(oldPath, newPath)
-	if err != nil {
-		slog.Error("Error while confirmRename during rename", "error", err)
-		if archive.Contains(oldPath) {
-			m.showNotify("Cannot rename", err.Error(), notify.NoAction)
+	var cmd tea.Cmd
+	if remote.IsPath(oldPath) {
+		// The network must not block the UI
+		reqID := m.nextIoReqCnt()
+		cmd = func() tea.Msg {
+			if err := remote.Rename(oldPath, newPath); err != nil {
+				slog.Error("Error while confirmRename during remote rename", "error", err)
+				return NewNotifyModalMsg(notify.New(true, "Cannot rename", err.Error(), notify.NoAction), reqID)
+			}
+			return remote.UpdatedMsg{}
 		}
-		// Dont return. We have to also reset the panel and model information
+	} else {
+		rename := os.Rename
+		if archive.Contains(oldPath) {
+			rename = archive.Rename
+		}
+		err := rename(oldPath, newPath)
+		if err != nil {
+			slog.Error("Error while confirmRename during rename", "error", err)
+			if archive.Contains(oldPath) {
+				m.showNotify("Cannot rename", err.Error(), notify.NoAction)
+			}
+			// Dont return. We have to also reset the panel and model information
+		}
 	}
 	m.fileModel.Renaming = false
 	panel.Rename.Blur()
 	panel.Renaming = false
 	panel.RenameSelected = false
+	return cmd
 }
 
 func (m *model) confirmSortOptions() {

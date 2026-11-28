@@ -21,17 +21,17 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.Confirm,
-			description:    "Confirm your selection or typing",
+			description:    "Confirm / open",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.Quit,
-			description:    "Quit superfile without changing directory",
+			description:    "Quit",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CdQuit,
-			description:    "Quit superfile and change directory to current folder. Also cancels modals",
+			description:    "Quit and cd to the current directory; closes dialogs",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -46,12 +46,12 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.OpenHelpMenu,
-			description:    "Open help menu (hotkey list)",
+			description:    "Open this help",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenCommandLine,
-			description:    "Open command line",
+			description:    "Run a shell command (on the remote host in a remote panel)",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -65,6 +65,16 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.Refresh,
+			description:    "Refresh panels (local and remote)",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.OpenRemote,
+			description:    "Connect to an SSH host (new panel)",
+			hotkeyWorkType: globalType,
+		},
+		{
 			subTitle: "Panel navigation",
 		},
 		{
@@ -74,32 +84,32 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.SplitFilePanel,
-			description:    "Split file panel (open new panel in same directory)",
+			description:    "New panel in the same directory",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.SyncPanelsToCurrentDir,
-			description:    "Set all other panels to the focused panel's directory",
+			description:    "Open the focused directory in all panels",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenDirInLeftPanel,
-			description:    "Open the directory under cursor in the left panel (creates one if missing)",
+			description:    "Open directory under cursor in the left panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenDirInRightPanel,
-			description:    "Open the directory under cursor in the right panel (creates one if missing)",
+			description:    "Open directory under cursor in the right panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CloseFilePanel,
-			description:    "Close the focused file panel",
+			description:    "Close panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ToggleFilePreviewPanel,
-			description:    "Toggle file preview panel",
+			description:    "Toggle preview panel",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -119,27 +129,27 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.NextFilePanel,
-			description:    "Focus on the next file panel",
+			description:    "Next panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.PreviousFilePanel,
-			description:    "Focus on the previous file panel",
+			description:    "Previous panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FocusOnProcessBar,
-			description:    "Focus on the processbar panel",
+			description:    "Focus process bar",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FocusOnSidebar,
-			description:    "Focus on the sidebar",
+			description:    "Focus bookmarks (Tab returns)",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FocusOnMetaData,
-			description:    "Focus on the metadata panel",
+			description:    "Focus metadata",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -157,12 +167,12 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.ListJumpUp,
-			description:    "Jump up by several items",
+			description:    "Jump up several items",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ListJumpDown,
-			description:    "Jump down by several items",
+			description:    "Jump down several items",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -177,62 +187,62 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.ParentDirectory,
-			description:    "Return to parent folder",
+			description:    "Parent directory",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.HomeDirectory,
-			description:    "Go to the home folder",
+			description:    "Home directory",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelSelectAllItem,
-			description:    "Select all items in focused file panel",
+			description:    "Select all",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelToggleSelectItem,
-			description:    "Toggle selection of item under cursor",
+			description:    "Toggle select",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelToggleSelectItemNext,
-			description:    "Toggle selection of item under cursor and move to the next item",
+			description:    "Toggle select and move down",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelSelectModeItemsSelectUp,
-			description:    "Select up from your cursor",
+			description:    "Select upwards",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelSelectModeItemsSelectDown,
-			description:    "Select down from your cursor",
+			description:    "Select downwards",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ToggleDotFile,
-			description:    "Toggle dot file display",
+			description:    "Show/hide dotfiles",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CreateSymlink,
-			description:    "Create symlink to the directory in the clipboard",
+			description:    "Symlink clipboard item here",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ToggleSuffixes,
-			description:    "Cycle file suffix display: left column, at the end, right column, hidden",
+			description:    "Cycle suffix display",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.SearchBar,
-			description:    "Toggle active search bar",
+			description:    "Search",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.PinnedDirectory,
-			description:    "Pin or Unpin folder to sidebar (can be auto saved)",
+			description:    "Bookmark the current location",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -240,98 +250,136 @@ func getData() []hotkeydata { //nolint: funlen // This should be self contained
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelItemCreate,
-			description:    "Create file or folder (end with " + string(filepath.Separator) + " to create a folder)",
+			description:    "New file (end with " + string(filepath.Separator) + " for a folder)",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelDirCreate,
-			description:    "Create folder",
+			description:    "New folder",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelItemRename,
-			description:    "Rename file or folder (bulk rename in an editor if multiple items are selected)",
+			description:    "Rename (bulk rename in an editor if several are selected)",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.FilePanelItemRenameCase,
-			description:    "Rename selected items with a preview: change case (snake_case, PascalCase, ...) or use a regular expression (Tab switches tabs)",
+			description:    "Rename with preview: change case or regex",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CopyItems,
-			description:    "Copy selected items to the clipboard",
+			description:    "Copy",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CutItems,
-			description:    "Cut selected items to the clipboard",
+			description:    "Cut",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CopyToNextPanel,
-			description:    "Copy selected items to the next file panel",
+			description:    "Copy to next panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.MoveToNextPanel,
-			description:    "Move selected items to the next file panel",
+			description:    "Move to next panel",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.PasteItems,
-			description:    "Paste clipboard items into the current file panel",
+			description:    "Paste",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.DeleteItems,
-			description:    "Delete selected items",
+			description:    "Delete (trash)",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.PermanentlyDeleteItems,
-			description:    "Permanently delete selected items",
+			description:    "Delete permanently",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CopyPath,
-			description:    "Copy current or selected file/directory paths",
+			description:    "Copy path",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CopyPWD,
-			description:    "Copy current working directory",
+			description:    "Copy current directory path",
 			hotkeyWorkType: globalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ExtractFile,
-			description:    "Extract compressed file",
+			description:    "Extract archive",
 			hotkeyWorkType: normalType,
 		},
 		{
 			hotkey:         common.Hotkeys.CompressFile,
-			description:    "Zip file or folder to .zip file",
+			description:    "Compress to .zip",
 			hotkeyWorkType: normalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenFileWithEditor,
-			description:    "Open file with your default editor",
+			description:    "Open in default editor",
 			hotkeyWorkType: normalType,
 		},
 		{
 			hotkey:         common.Hotkeys.ViewFile,
-			description:    "View file in a browser window (text, images, Excalidraw, Mermaid, draw.io)",
+			description:    "View in a browser (also remote files up to 5 MiB)",
 			hotkeyWorkType: normalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenWithEditor,
-			description:    "Open item with an external editor (choose if there are several)",
+			description:    "Open with an external editor",
 			hotkeyWorkType: normalType,
 		},
 		{
 			hotkey:         common.Hotkeys.OpenCurrentDirectoryWithEditor,
-			description:    "Open current directory with default editor",
+			description:    "Open current directory in editor",
 			hotkeyWorkType: normalType,
+		},
+		{
+			subTitle: "Bookmarks pane (only these keys work while it is focused)",
+		},
+		{
+			hotkey:         []string{"a-z, 1-9", ""},
+			description:    "Open the bookmark with that shortcut (shown on its row)",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         []string{"K", "J"},
+			description:    "Jump up / down several items",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         []string{"tab", "esc"},
+			description:    "Return to the file panels",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.PageUp,
+			description:    "Jump to the top of the previous section",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.PageDown,
+			description:    "Jump to the top of the next section",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.PinnedDirectory,
+			description:    "Bookmark current location (from a file panel; asks for a name)",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.DeleteItems,
+			description:    "Remove bookmark (asks to confirm)",
+			hotkeyWorkType: globalType,
 		},
 	}
 

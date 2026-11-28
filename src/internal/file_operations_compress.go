@@ -49,6 +49,9 @@ func validateCompressOperation(sources []string) (int, error) {
 // getCompressSelectedFilesCmd opens the dialog for the name of the zip file
 func (m *model) getCompressSelectedFilesCmd() tea.Cmd {
 	panel := m.getFocusedFilePanel()
+	if m.rejectRemote("Cannot compress") {
+		return nil
+	}
 
 	if panel.Empty() {
 		return nil

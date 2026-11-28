@@ -26,6 +26,8 @@ head:
 | 以 shell 模式開啟提示列           | `:`                   | `open_command_line` |
 | 以 spf 模式開啟提示列             | `>`                   | `open_spf_prompt`   |
 | 開啟 zoxide 導覽視窗              | `z`                   | `open_zoxide`       |
+| 重新整理檔案面板（本機與遠端） | `r`                   | `refresh`           |
+| 透過 SSH 連線到遠端主機（開啟新面板） | `s`              | `open_remote`       |
 
 :::note
 
@@ -47,7 +49,7 @@ head:
 | 聚焦到下一個檔案面板   | `tab`, `L`(shift+l)        | `next_file_panel`           |
 | 聚焦到上一個檔案面板   | `shift+left`, `H`(shift+h) | `previous_file_panel`       |
 | 聚焦到 processbar 面板 | `p`                        | `focus_on_process_bar`      |
-| 聚焦到側邊欄           | `s`                        | `focus_on_sidebar`          |
+| 聚焦到側邊欄           | `b`                        | `focus_on_sidebar`          |
 | 聚焦到 metadata 面板   | `m`                        | `focus_on_metadata`         |
 
 ## 面板移動
@@ -65,7 +67,7 @@ head:
 | 從游標向下選取                               | `shift+down`, `J` (shift+j) | `file_panel_select_mode_items_select_down`（僅選取模式） |
 | 切換顯示 dot file                            | `.`                         | `toggle_dot_file`                                        |
 | 切換啟用搜尋列                               | `/`                         | `search_bar`                                             |
-| 將資料夾釘選到側邊欄或取消釘選（可自動儲存） | `P` (shift+p)               | `pinned_directory`                                       |
+| 將目前資料夾釘選到側邊欄（在側邊欄中按刪除鍵可取消釘選） | `B`                         | `pinned_directory`                                       |
 
 ## 檔案操作
 

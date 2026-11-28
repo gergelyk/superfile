@@ -22,6 +22,7 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
 	"github.com/yorukot/superfile/src/internal/ui/processbar"
 
@@ -101,7 +102,7 @@ func (m *model) IsRenamingConflicting() bool {
 		return false
 	}
 
-	_, err := os.Stat(newPath)
+	_, err := statPathNow(newPath)
 	return err == nil
 }
 
@@ -173,7 +174,8 @@ func (m *model) getDeleteCmd(permDelete bool) tea.Cmd {
 		items = []string{panel.GetFocusedItem().Location}
 	}
 
-	useTrash := m.hasTrash && trash.Available(panel.Location) && !archive.IsLocation(panel.Location) && !permDelete
+	useTrash := m.hasTrash && trash.Available(panel.Location) && !archive.IsLocation(panel.Location) &&
+		!remote.IsPath(panel.Location) && !permDelete
 
 	reqID := m.nextIoReqCnt()
 	slog.Debug("Submitting delete request", "id", reqID, "items cnt", len(items))
@@ -215,7 +217,9 @@ func makeDeleteProcessor(process processbar.Process,
 		}
 		for i, item := range items {
 			var err error
-			if archive.Contains(item) {
+			if remote.IsPath(item) {
+				err = remote.RemoveAll(item)
+			} else if archive.Contains(item) {
 				err = archive.Delete([]string{item})
 			} else {
 				err = deleteFunc(item)
@@ -255,7 +259,8 @@ func (m *model) getDeleteTriggerCmd(deletePermanent bool) tea.Cmd {
 		content := common.TrashWarnContent
 		action := notify.DeleteAction
 
-		if !m.hasTrash || !trash.Available(panel.Location) && !archive.IsLocation(panel.Location) || deletePermanent {
+		if !m.hasTrash || !trash.Available(panel.Location) && !archive.IsLocation(panel.Location) ||
+			remote.IsPath(panel.Location) || deletePermanent {
 			title = common.PermanentDeleteWarnTitle
 			content = common.PermanentDeleteWarnContent
 			action = notify.PermanentDeleteAction
@@ -412,6 +417,9 @@ func validatePasteOperation(panelLocation string, copyItems []string, cut bool) 
 func pasteSingleItem(filePath string, panelLocation string, cut bool,
 	process *processbar.Process, processBarModel *processbar.Model,
 ) (string, error) {
+	if remote.IsPath(filePath) || remote.IsPath(panelLocation) {
+		return "remote paste error", pasteRemote(filePath, panelLocation, cut, process, processBarModel)
+	}
 	if archive.Contains(filePath) || archive.IsLocation(panelLocation) {
 		return "archive paste error", pasteWithArchive(filePath, panelLocation, cut)
 	}
@@ -498,6 +506,15 @@ func (m *model) executePasteOperation(processBarModel *processbar.Model,
 func getTotalFilesCnt(copyItems []string) int {
 	totalFiles := 0
 	for _, folderPath := range copyItems {
+		if remote.IsPath(folderPath) {
+			count, err := remote.CountFiles(folderPath)
+			if err != nil {
+				slog.Error("Error in remote.CountFiles", "error", err)
+				count = 1
+			}
+			totalFiles += count
+			continue
+		}
 		if archive.Contains(folderPath) {
 			totalFiles++
 			continue
@@ -532,6 +549,9 @@ func (m *model) getExtractFileCmd() tea.Cmd {
 		return nil
 	}
 
+	if m.rejectRemote("Cannot extract") {
+		return nil
+	}
 	item := panel.GetFocusedItem().Location
 
 	ext := strings.ToLower(filepath.Ext(item))
@@ -615,8 +635,10 @@ func (m *model) openFileWithEditor() tea.Cmd {
 		slog.Error("Error while writing to chooser file, continuing with open via file editor", "error", err)
 	}
 
-	return tea.ExecProcess(editorCommand(materializeOrSelf(panel.GetFocusedItem().Location)), func(err error) tea.Msg {
-		return editorFinishedMsg{err}
+	return m.withLocalCopy(panel.GetFocusedItem().Location, true, func(local string) tea.Cmd {
+		return tea.ExecProcess(editorCommand(local), func(err error) tea.Msg {
+			return editorFinished(local, err)
+		})
 	})
 }
 
@@ -651,9 +673,17 @@ func (m *model) confirmEditorPicker() tea.Cmd {
 	return m.runEditor(m.pendingEditors[idx], m.pendingEditPath)
 }
 
+// materialize makes a file inside an archive or on a remote host available as a local file
+func materialize(path string) (string, error) {
+	if remote.IsPath(path) {
+		return remote.Materialize(path)
+	}
+	return archive.Materialize(path)
+}
+
 // materializeOrSelf extracts a file from an archive to a temporary location
 func materializeOrSelf(path string) string {
-	real, err := archive.Materialize(path)
+	real, err := materialize(path)
 	if err != nil {
 		slog.Error("Error while extracting file from archive", "error", err)
 		return path
@@ -661,11 +691,27 @@ func materializeOrSelf(path string) string {
 	return real
 }
 
+// editorFinished uploads the edited copy of a remote file back to its host
+func editorFinished(local string, err error) tea.Msg {
+	if _, pushErr := remote.PushIfChanged(local); pushErr != nil {
+		slog.Error("Error while uploading the edited remote file", "error", pushErr)
+		if err == nil {
+			err = pushErr
+		}
+	}
+	return editorFinishedMsg{err}
+}
+
 func (m *model) runEditor(e editors.Editor, path string) tea.Cmd {
-	path = materializeOrSelf(path)
+	return m.withLocalCopy(path, true, func(local string) tea.Cmd {
+		return m.runEditorLocal(e, local)
+	})
+}
+
+func (m *model) runEditorLocal(e editors.Editor, path string) tea.Cmd {
 	if e.Terminal {
 		return tea.ExecProcess(editorCommand(path), func(err error) tea.Msg {
-			return editorFinishedMsg{err}
+			return editorFinished(path, err)
 		})
 	}
 	reqID := m.nextIoReqCnt()
@@ -693,12 +739,38 @@ func (m *model) viewFile() tea.Cmd {
 		}
 	}
 	return func() tea.Msg {
+		if remote.IsPath(path) {
+			local, err := fetchRemoteForView(path)
+			if err != nil {
+				return NewNotifyModalMsg(notify.New(true, "Cannot view file", err.Error(), notify.NoAction), reqID)
+			}
+			path = local
+		}
 		if err := viewer.Open(path, choices); err != nil {
 			slog.Error("Error while opening viewer", "error", err)
 			return NewNotifyModalMsg(notify.New(true, "Cannot view file", err.Error(), notify.NoAction), reqID)
 		}
 		return nil
 	}
+}
+
+// maxRemoteViewSize is the biggest remote file that is downloaded just to be viewed
+const maxRemoteViewSize = 5 << 20
+
+// fetchRemoteForView downloads a small remote file. It blocks, so run it in a cmd.
+func fetchRemoteForView(path string) (string, error) {
+	info, err := remote.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", errors.New("this is a directory")
+	}
+	if info.Size() > maxRemoteViewSize {
+		return "", fmt.Errorf("remote files bigger than %s cannot be viewed, open it with the editor instead",
+			common.FormatFileSize(maxRemoteViewSize))
+	}
+	return remote.Materialize(path)
 }
 
 // editorCommand builds a command that opens path with the configured editor
@@ -784,13 +856,22 @@ func (m *model) copyPathText() string {
 		return ""
 	}
 
-	return m.getSelectedOrFocusedPaths(panel)
+	return pathForUser(m.getSelectedOrFocusedPaths(panel))
+}
+
+// pathForUser turns the encoded remote locations into the user@host:/path form
+func pathForUser(paths string) string {
+	lines := strings.Split(paths, "\n")
+	for i, p := range lines {
+		lines[i] = remote.Label(p)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // TODO: This is also an IO operations, do it via tea.Cmd
 func (m *model) copyPWD() {
 	panel := m.getFocusedFilePanel()
-	if err := m.writeClipboard(panel.Location); err != nil {
+	if err := m.writeClipboard(pathForUser(panel.Location)); err != nil {
 		slog.Error("Error while copy present working directory", "error", err)
 	}
 }

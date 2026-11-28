@@ -156,7 +156,7 @@ func Test_Save(t *testing.T) {
 	}
 }
 
-func Test_Toggle(t *testing.T) {
+func Test_AddRemove(t *testing.T) {
 	tempDir := t.TempDir()
 	pDirName := "pinnedDir"
 	pinnedDir := filepath.Join(tempDir, pDirName)
@@ -170,6 +170,7 @@ func Test_Toggle(t *testing.T) {
 		expected  []directory
 		noError   bool
 		argDir    string
+		remove    bool
 	}{
 		{
 			name:      "Add Non-Existing Directory to Pinned",
@@ -191,17 +192,35 @@ func Test_Toggle(t *testing.T) {
 			argDir:  pinnedDir,
 		},
 		{
+			name:      "Add Already Pinned Directory",
+			pinnedMgr: PinnedManager{filePath: pinnedFile},
+			expected: []directory{
+				{
+					Location: pinnedDir,
+					Name:     pDirName,
+				},
+			},
+			noError: true,
+			argDir:  pinnedDir,
+		},
+		{
 			name:      "Remove a Directory from Pinned",
 			pinnedMgr: PinnedManager{filePath: pinnedFile},
 			expected:  []directory{},
 			noError:   true,
 			argDir:    pinnedDir,
+			remove:    true,
 		},
 	}
 
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.pinnedMgr.Toggle(tt.argDir)
+			var err error
+			if tt.remove {
+				err = tt.pinnedMgr.Remove(tt.argDir)
+			} else {
+				err = tt.pinnedMgr.Add(tt.argDir, "")
+			}
 			if tt.noError {
 				require.NoError(t, err)
 				assert.Equal(t, tt.expected, tt.pinnedMgr.Load())

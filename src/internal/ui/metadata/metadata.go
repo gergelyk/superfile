@@ -1,15 +1,18 @@
 package metadata
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/barasher/go-exiftool"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 )
 
 type Metadata struct {
@@ -97,9 +100,38 @@ func getSymLinkMetaData(filePath string) Metadata {
 	return res
 }
 
+// getRemoteMetaData shows only what the server tells in a directory listing
+func getRemoteMetaData(filePath string) Metadata {
+	res := Metadata{filepath: filePath}
+	info, err := remote.LstatCached(filePath)
+	if errors.Is(err, remote.ErrLoading) {
+		info, err = remote.Lstat(filePath)
+	}
+	if err != nil {
+		res.infoMsg = fileStatErrorMsg
+		return res
+	}
+	size := [2]string{keySize, common.FormatFileSize(info.Size())}
+	if info.IsDir() {
+		size = [2]string{keySize, "-"}
+	}
+	res.data = append(res.data,
+		[2]string{keyName, info.Name()},
+		size,
+		[2]string{keyDataModified, info.ModTime().String()},
+		[2]string{keyPermissions, formatPermissions(info.Mode())},
+		[2]string{keyFileType, simpleFileType(info)},
+	)
+	return res
+}
+
 func getMetaDataUnsorted(filePath string, metadataFocused bool, et *exiftool.Exiftool) Metadata {
 	res := Metadata{
 		filepath: filePath,
+	}
+
+	if remote.IsPath(filePath) {
+		return getRemoteMetaData(filePath)
 	}
 
 	fileInfo, err := os.Lstat(filePath)
@@ -182,4 +214,20 @@ func updateExiftoolMetadata(filePath string, et *exiftool.Exiftool, res *Metadat
 			res.data = append(res.data, [2]string{k, fmt.Sprintf("%v", v)})
 		}
 	}
+}
+
+// simpleFileType describes a remote entry without running `file` on the server
+func simpleFileType(info os.FileInfo) string {
+	switch {
+	case info.IsDir():
+		return "Directory"
+	case info.Mode()&os.ModeSymlink != 0:
+		return "Symbolic link"
+	case !info.Mode().IsRegular():
+		return "Special file"
+	}
+	if ext := strings.TrimPrefix(filepath.Ext(info.Name()), "."); ext != "" {
+		return strings.ToUpper(ext) + " file"
+	}
+	return "File"
 }
