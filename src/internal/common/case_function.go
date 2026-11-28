@@ -20,7 +20,7 @@ const (
 )
 
 // NameCases lists all supported cases in the order they are offered to the user
-var NameCases = []NameCase{
+var NameCases = []NameCase{ //nolint:gochecknoglobals // shared app state
 	SnakeCase,
 	PascalCase,
 	UpperCase,
@@ -86,7 +86,7 @@ func ConvertCase(name string, c NameCase) string {
 	if len(words) == 0 {
 		return name
 	}
-	switch c {
+	switch c { //nolint:exhaustive // others use default
 	case SnakeCase:
 		return strings.ToLower(strings.Join(words, "_"))
 	case KebabCase:

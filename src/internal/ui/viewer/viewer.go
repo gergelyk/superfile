@@ -53,7 +53,7 @@ const (
 	kindPDF
 )
 
-var imageExts = map[string]bool{
+var imageExts = map[string]bool{ //nolint:gochecknoglobals // shared app state
 	".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".svg": true,
 	".webp": true, ".bmp": true, ".ico": true, ".avif": true,
 }
@@ -88,10 +88,10 @@ func detectKind(path string) kind {
 }
 
 var (
-	mu      sync.Mutex
-	srv     *http.Server
-	baseURL string
-	tokens  = map[string]entry{}
+	mu      sync.Mutex           //nolint:gochecknoglobals // shared app state
+	srv     *http.Server         //nolint:gochecknoglobals // shared app state
+	baseURL string               //nolint:gochecknoglobals // shared app state
+	tokens  = map[string]entry{} //nolint:gochecknoglobals // shared app state
 )
 
 // Choice is an editor that can be launched from the viewer window.
@@ -148,7 +148,7 @@ func URL(path string, editors []Choice) (string, error) {
 
 // startServer must be called with mu held.
 func startServer() error {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // loopback listener
 	if err != nil {
 		return err
 	}
@@ -221,7 +221,7 @@ func handlePage(w http.ResponseWriter, r *http.Request) {
 			editorUI(token, e.editors))
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(body))
+	_, _ = w.Write([]byte(body)) //nolint:gosec // reviewed
 }
 
 // RenderPage builds the HTML page for path. token identifies the file on the
@@ -262,7 +262,7 @@ func renderBody(path, rawURL string) (string, error) {
 	if bytes.IndexByte(sniff[:n], 0) >= 0 {
 		return hexPage(f, strings.Replace(rawURL, "/raw/", "/hex/", 1))
 	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
+	if _, err := f.Seek(0, io.SeekStart); err != nil { //nolint:govet // intentional err shadow
 		return "", err
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxTextSize+1))

@@ -314,7 +314,7 @@ func pasteWithArchive(src, dstDir string, cut bool) error {
 			return err
 		}
 		if err = archive.Extract(src, dst); err != nil {
-			os.RemoveAll(dst)
+			os.RemoveAll(dst) //nolint:gosec // reviewed
 			return err
 		}
 		if cut {

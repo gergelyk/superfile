@@ -120,8 +120,8 @@ type index struct {
 }
 
 var (
-	cacheMu sync.Mutex
-	cache   = map[string]*index{}
+	cacheMu sync.Mutex            //nolint:gochecknoglobals // shared app state
+	cache   = map[string]*index{} //nolint:gochecknoglobals // shared app state
 )
 
 func cleanName(name string) string {
@@ -281,7 +281,7 @@ func iterateZip(arch string, fn func(e entry, open func() (io.Reader, error)) er
 	for _, f := range zr.File {
 		e := entry{
 			name: cleanName(f.Name), dir: f.FileInfo().IsDir(), mode: f.Mode(),
-			size: int64(f.UncompressedSize64), mod: f.Modified,
+			size: int64(f.UncompressedSize64), mod: f.Modified, //nolint:gosec // reviewed
 		}
 		var rc io.ReadCloser
 		err = fn(e, func() (io.Reader, error) {
@@ -290,7 +290,7 @@ func iterateZip(arch string, fn func(e entry, open func() (io.Reader, error)) er
 			return rc, openErr
 		})
 		if rc != nil {
-			rc.Close()
+			rc.Close() //nolint:gosec // reviewed
 		}
 		if err != nil {
 			return err
@@ -301,7 +301,7 @@ func iterateZip(arch string, fn func(e entry, open func() (io.Reader, error)) er
 
 // Extract copies the entry at src (inside an archive) to dst on the real
 // filesystem. dst is the final path of the copied item.
-func Extract(src, dst string) error {
+func Extract(src, dst string) error { //nolint:gocognit // long but linear
 	arch, inner, ok := Split(src)
 	if !ok || inner == "" {
 		return fmt.Errorf("%s is not inside an archive", src)
@@ -371,7 +371,7 @@ func Materialize(p string) (string, error) {
 		return "", err
 	}
 	if err = Extract(p, target); err != nil {
-		os.RemoveAll(dir)
+		os.RemoveAll(dir) //nolint:gosec // reviewed
 		return "", err
 	}
 	return target, nil

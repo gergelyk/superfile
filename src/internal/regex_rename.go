@@ -160,12 +160,12 @@ func (st *regexRenameState) update() {
 	st.changes, st.problems = planBulkRename(st.dir, st.paths, st.names)
 }
 
-func (m *model) regexRenameKey(msg string) tea.Cmd {
+func (m *model) regexRenameKey(msg string) tea.Cmd { //nolint:unparam // consistent signature
 	st := m.regexRename
 	switch {
-	case msg == "esc", msg == "ctrl+c":
+	case msg == "esc", msg == "ctrl+c": //nolint:goconst // key name literal
 		m.regexRename = nil
-	case msg == "tab":
+	case msg == "tab": //nolint:goconst // key name literal
 		st.switchTab(1)
 	case msg == "shift+tab":
 		st.switchTab(-1)
@@ -189,7 +189,7 @@ func (m *model) regexRenameKey(msg string) tea.Cmd {
 		}
 		m.bulkRename = &bulkRenameState{dir: st.dir, paths: st.paths, changes: st.changes}
 		m.applyBulkRename()
-	case msg == "down":
+	case msg == "down": //nolint:goconst // key name literal
 		st.switchField(1)
 	case msg == "up":
 		st.switchField(-1)

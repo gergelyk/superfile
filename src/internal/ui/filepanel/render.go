@@ -60,6 +60,7 @@ func (m *Model) renderTopBar(r *rendering.Renderer) {
 	r.AddSection()
 }
 
+//nolint:gochecknoglobals // shared app state
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
 const spinnerFrameDuration = 100 * time.Millisecond

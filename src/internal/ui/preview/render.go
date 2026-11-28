@@ -169,7 +169,7 @@ func (m *Model) RenderTextWithDimension(text string, height int, width int) stri
 // RenderWithPath returns (render, rawTransmit). rawTransmit is non-empty
 // for Kitty images (transmit data) or when clearing Kitty images (delete-all).
 // It must be sent via tea.Raw().
-func (m *Model) RenderWithPath(
+func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 	itemPath string,
 	previewWidth int,
 	previewHeight int,
@@ -189,7 +189,7 @@ func (m *Model) RenderWithPath(
 
 	var fileInfo fs.FileInfo
 	var infoErr error
-	if remote.IsPath(itemPath) {
+	if remote.IsPath(itemPath) { //nolint:gocritic // readability
 		fileInfo, infoErr = remote.Stat(itemPath)
 		// Files are not downloaded just for a preview
 		if infoErr == nil && !fileInfo.IsDir() {

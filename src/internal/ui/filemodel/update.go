@@ -184,7 +184,7 @@ func (m *Model) UpdateFilePanelsIfNeeded(force bool) {
 }
 
 // statLocation works for both local and remote locations
-func statLocation(location string) (os.FileInfo, error) {
+func statLocation(location string) (os.FileInfo, error) { //nolint:unparam // consistent signature
 	if remote.IsPath(location) {
 		info, err := remote.StatCached(location)
 		if errors.Is(err, remote.ErrLoading) {

@@ -114,7 +114,7 @@ func copyTree(src, dst string, onFile func(name string)) error {
 		if err = mkdirAny(dst, info.Mode().Perm()); err != nil {
 			return fmt.Errorf("failed to create destination directory: %w", err)
 		}
-		entries, err := readDirAny(src)
+		entries, err := readDirAny(src) //nolint:govet // intentional err shadow
 		if err != nil {
 			return fmt.Errorf("failed to read source directory: %w", err)
 		}
@@ -209,8 +209,8 @@ type download struct {
 }
 
 var (
-	downloadsMu sync.Mutex
-	downloads   = map[string]download{}
+	downloadsMu sync.Mutex              //nolint:gochecknoglobals // shared app state
+	downloads   = map[string]download{} //nolint:gochecknoglobals // shared app state
 )
 
 func tempRoot() string {

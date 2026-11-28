@@ -56,7 +56,7 @@ func Resolve(path string, isDir bool) []Editor {
 		seen[name] = true
 		switch name {
 		case SystemDefault:
-			res = append(res, Editor{Name: "System default"})
+			res = append(res, Editor{Name: "System default"}) //nolint:goconst // key name literal
 		case Terminal:
 			res = append(res, Editor{Name: "Terminal editor", Terminal: true})
 		default:

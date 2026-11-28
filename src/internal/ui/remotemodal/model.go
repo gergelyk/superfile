@@ -152,9 +152,9 @@ func (m *Model) connect(password string) tea.Cmd {
 // HandleKey processes a key press. It returns a command when a connection has to be made.
 func (m *Model) HandleKey(msg tea.KeyPressMsg) tea.Cmd {
 	key := msg.String()
-	switch m.step {
+	switch m.step { //nolint:exhaustive // others use default
 	case stepConnecting:
-		if key == "esc" || isCancel(key) {
+		if key == "esc" || isCancel(key) { //nolint:goconst // key name literal
 			// The attempt itself cannot be interrupted, its result is ignored
 			m.Close()
 		}

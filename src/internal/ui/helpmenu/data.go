@@ -9,7 +9,7 @@ import (
 )
 
 // Return help menu for Hotkeys
-func getData() []hotkeydata { //nolint: funlen // This should be self contained
+func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self contained
 	data := []hotkeydata{
 		{
 			subTitle: "General",

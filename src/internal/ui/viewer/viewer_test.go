@@ -55,12 +55,12 @@ func TestRenderPage(t *testing.T) {
 func TestServer(t *testing.T) {
 	url, err := URL(write(t, "a.txt", "hello"), nil)
 	require.NoError(t, err)
-	resp, err := http.Get(url) //nolint:gosec,noctx // local test server
+	resp, err := http.Get(url)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-	bad, err := http.Get(strings.Replace(url, "/v/", "/v/nope", 1)) //nolint:gosec,noctx // local test server
+	bad, err := http.Get(strings.Replace(url, "/v/", "/v/nope", 1))
 	require.NoError(t, err)
 	defer bad.Body.Close()
 	assert.Equal(t, http.StatusNotFound, bad.StatusCode)

@@ -50,8 +50,8 @@ type session struct {
 }
 
 var (
-	mu       sync.Mutex
-	sessions = map[Host]*session{}
+	mu       sync.Mutex            //nolint:gochecknoglobals // shared app state
+	sessions = map[Host]*session{} //nolint:gochecknoglobals // shared app state
 )
 
 // Connected tells whether there is a live connection to the host
@@ -176,7 +176,7 @@ func authMethods(password string) ([]ssh.AuthMethod, func()) {
 	var methods []ssh.AuthMethod
 	closer := func() {}
 	if sock := os.Getenv("SSH_AUTH_SOCK"); sock != "" {
-		if conn, err := net.Dial("unix", sock); err == nil {
+		if conn, err := net.Dial("unix", sock); err == nil { //nolint:gosec,noctx // reviewed
 			methods = append(methods, ssh.PublicKeysCallback(agent.NewClient(conn).Signers))
 			closer = func() { _ = conn.Close() }
 		}

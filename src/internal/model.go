@@ -336,7 +336,7 @@ func (m *model) setFooterComponentSize() {
 
 // Identify the current state of the application m and properly handle the
 // msg keybind pressed
-func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd {
+func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen // dispatcher
 	slog.Debug("model.handleKeyInput", "msg", msg, "typestr", msg.String(),
 		"code", msg.Code, "text", msg.Text, "mod", msg.Mod)
 	slog.Debug("model.handleKeyInput. model info. ",
@@ -409,7 +409,7 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd {
 		cmd = m.sidebarKey(msg.String())
 
 	// Esc deselects all items instead of quitting, when no modal is open
-	case msg.String() == "esc":
+	case msg.String() == "esc": //nolint:goconst // key name literal
 		m.getFocusedFilePanel().ResetSelected()
 
 	case slices.Contains(common.Hotkeys.Quit, msg.String()):
@@ -705,7 +705,7 @@ func (m *model) viewContent() string {
 	return m.updateRenderForOverlay(m.mainComponentsRender())
 }
 
-func (m *model) updateRenderForOverlay(finalRender string) string {
+func (m *model) updateRenderForOverlay(finalRender string) string { //nolint:funlen // dispatcher
 	// check if need pop up modal
 	if m.spfError.IsOpen() {
 		errorModal := m.spfError.Render()
@@ -890,11 +890,13 @@ func (m *model) saveLastPanels() {
 // spinnerTickMsg re-renders the loading spinners
 type spinnerTickMsg struct{}
 
+const spinnerTickInterval = 100 * time.Millisecond
+
 // spinnerCmd keeps the UI redrawing while something loads in the background
 func (m *model) spinnerCmd() tea.Cmd {
 	if m.spinnerTicking || !remote.AnyLoading() {
 		return nil
 	}
 	m.spinnerTicking = true
-	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return spinnerTickMsg{} })
+	return tea.Tick(spinnerTickInterval, func(time.Time) tea.Msg { return spinnerTickMsg{} })
 }

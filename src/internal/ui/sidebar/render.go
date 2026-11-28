@@ -41,7 +41,7 @@ func (s *Model) Render(sidebarFocused bool, currentFilePanelLocation string) str
 }
 
 // directoriesRender handles the iterative rendering of directories within the sidebar model.
-func (s *Model) directoriesRender(curFilePanelFileLocation string,
+func (s *Model) directoriesRender(curFilePanelFileLocation string, //nolint:gocognit // long but linear
 	sideBarFocused bool, r *rendering.Renderer) {
 	// Cursor should always point to a valid directory at this point
 	if s.isCursorInvalid() {

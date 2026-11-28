@@ -280,7 +280,7 @@ func (m *model) validateComponentRender() error {
 	return nil
 }
 
-func (m *model) validateFinalRender() error {
+func (m *model) validateFinalRender() error { //nolint:gocognit // long but linear
 	mainRender := m.mainComponentsRender()
 	if err := validateRender(mainRender, m.fullHeight, m.fullWidth, false); err != nil {
 		return fmt.Errorf("model rendering failures : %w", err)

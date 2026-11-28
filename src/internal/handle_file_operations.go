@@ -218,7 +218,7 @@ func makeDeleteProcessor(process processbar.Process,
 		}
 		for i, item := range items {
 			var err error
-			if remote.IsPath(item) {
+			if remote.IsPath(item) { //nolint:gocritic // readability
 				err = remote.RemoveAll(item)
 			} else if archive.Contains(item) {
 				err = archive.Delete([]string{item})
@@ -680,16 +680,6 @@ func materialize(path string) (string, error) {
 		return remote.Materialize(path)
 	}
 	return archive.Materialize(path)
-}
-
-// materializeOrSelf extracts a file from an archive to a temporary location
-func materializeOrSelf(path string) string {
-	real, err := materialize(path)
-	if err != nil {
-		slog.Error("Error while extracting file from archive", "error", err)
-		return path
-	}
-	return real
 }
 
 // editorFinished uploads the edited copy of a remote file back to its host

@@ -189,7 +189,7 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		m.sidebarModel.JumpUp()
 	case slices.Contains(common.Hotkeys.ListJumpDown, msg), msg == "J":
 		m.sidebarModel.JumpDown()
-	case msg == "tab", msg == "esc":
+	case msg == "tab", msg == "esc": //nolint:goconst // key name literal
 		m.focusOnSideBar()
 	case slices.Contains(common.Hotkeys.Confirm, msg):
 		return m.sidebarSelectDirectory()

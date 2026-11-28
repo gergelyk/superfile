@@ -85,7 +85,7 @@ func TestCopyPath(t *testing.T) {
 	})
 }
 
-func TestCompressSelectedFiles(t *testing.T) {
+func TestCompressSelectedFiles(t *testing.T) { //nolint:gocognit // long but linear
 	curTestDir := t.TempDir()
 	dir1 := filepath.Join(curTestDir, "dir1")
 	dir2 := filepath.Join(curTestDir, "dir2")

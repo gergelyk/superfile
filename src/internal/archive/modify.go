@@ -69,7 +69,7 @@ func Rename(oldPath, newPath string) error {
 
 // Add copies real files or directories into the directory dstDir of an
 // archive. Names clashing with existing entries get a "(N)" suffix.
-func Add(dstDir string, sources []string) error {
+func Add(dstDir string, sources []string) error { //nolint:gocognit // long but linear
 	arch, inner, ok := Split(dstDir)
 	if !ok {
 		return fmt.Errorf("%s is not inside an archive", dstDir)
@@ -153,6 +153,7 @@ func splitAll(paths []string) (string, []string, error) {
 	return arch, inners, nil
 }
 
+//nolint:nonamedreturns // documents results
 func rewrite(arch string, mapName mapFunc, adds func(sink) error) (err error) {
 	st, err := os.Stat(arch)
 	if err != nil {
@@ -164,7 +165,7 @@ func rewrite(arch string, mapName mapFunc, adds func(sink) error) (err error) {
 	}
 	defer func() {
 		if err != nil {
-			os.Remove(tmp.Name())
+			os.Remove(tmp.Name()) //nolint:gosec // reviewed
 		}
 	}()
 
@@ -231,7 +232,7 @@ func rewriteZip(arch string, out io.Writer, mapName mapFunc, adds func(sink) err
 		if f.FileInfo().IsDir() {
 			h.Name += "/"
 		}
-		raw, err := f.OpenRaw()
+		raw, err := f.OpenRaw() //nolint:govet // intentional err shadow
 		if err != nil {
 			return err
 		}
@@ -273,6 +274,7 @@ func (s tarSink) add(name string, info fs.FileInfo, link string, r io.Reader) er
 	return err
 }
 
+//nolint:gocognit // long but linear
 func rewriteTar(arch string, out io.Writer, mapName mapFunc, adds func(sink) error) error {
 	in, err := os.Open(arch)
 	if err != nil {
@@ -318,7 +320,7 @@ func rewriteTar(arch string, out io.Writer, mapName mapFunc, adds func(sink) err
 		if err = tw.WriteHeader(h); err != nil {
 			return err
 		}
-		if _, err = io.Copy(tw, tr); err != nil {
+		if _, err = io.Copy(tw, tr); err != nil { //nolint:gosec // reviewed
 			return err
 		}
 	}

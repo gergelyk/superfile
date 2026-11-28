@@ -21,7 +21,7 @@ func names(list []Editor) []string {
 
 func TestResolve(t *testing.T) {
 	old := common.Config
-	t.Cleanup(func() { common.Config = old })
+	t.Cleanup(func() { common.Config = old }) //nolint:reassign // test override
 	common.Config.Editors = []string{"sh", "no-such-editor"}
 	common.Config.FileTypes = map[string]common.FileTypeConfig{
 		"code": {Extensions: []string{"go"}, Editors: []string{"cat", "sh"}},

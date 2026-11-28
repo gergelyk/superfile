@@ -28,7 +28,7 @@ func startServer(t *testing.T) Host {
 	cfg := &ssh.ServerConfig{
 		PasswordCallback: func(_ ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
 			if string(pw) == testPassword {
-				return nil, nil
+				return nil, nil //nolint:nilnil // valid test result
 			}
 			return nil, errors.New("wrong password")
 		},

@@ -14,7 +14,7 @@ import (
 
 // Directory listings and stats are cached for a short time, as the file panels ask for
 // them very often, and every request costs a network round trip.
-var cacheTTL = 2 * time.Second
+var cacheTTL = 2 * time.Second //nolint:gochecknoglobals // shared app state
 
 // SetCacheTTL sets how long a cached listing is considered fresh.
 func SetCacheTTL(d time.Duration) {
@@ -41,12 +41,12 @@ type cacheEntry struct {
 }
 
 var (
-	cacheMu       sync.Mutex
-	cache         = map[string]cacheEntry{}
-	inflight      = map[string]bool{}
-	generation    int
-	notifier      func()
-	notifyPending atomic.Bool
+	cacheMu       sync.Mutex                //nolint:gochecknoglobals // shared app state
+	cache         = map[string]cacheEntry{} //nolint:gochecknoglobals // shared app state
+	inflight      = map[string]bool{}       //nolint:gochecknoglobals // shared app state
+	generation    int                       //nolint:gochecknoglobals // shared app state
+	notifier      func()                    //nolint:gochecknoglobals // shared app state
+	notifyPending atomic.Bool               //nolint:gochecknoglobals // shared app state
 )
 
 // SetNotifier sets the function called (from another goroutine) when background loads change something
@@ -169,7 +169,7 @@ func AnyLoading() bool {
 
 // DirStatus tells whether the directory is being (re)loaded, and whether the data shown for it
 // comes from the cache (it is older than the cache time, or a reload is in progress)
-func DirStatus(p string) (loading bool, cached bool) {
+func DirStatus(p string) (loading bool, cached bool) { //nolint:nonamedreturns // documents results
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
 	key := "D:" + p

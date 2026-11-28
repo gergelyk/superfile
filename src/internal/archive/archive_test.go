@@ -17,7 +17,7 @@ func writeFixture(t *testing.T, name string) string {
 	f, err := os.Create(p)
 	require.NoError(t, err)
 	files := map[string]string{"a.txt": "hello", "dir/b.txt": "bee", "dir/sub/c.txt": "sea"}
-	switch KindOf(name) {
+	switch KindOf(name) { //nolint:exhaustive // others use default
 	case KindZip:
 		zw := zip.NewWriter(f)
 		for n, c := range files {

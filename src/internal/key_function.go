@@ -23,7 +23,7 @@ import (
 // check the state of model m and handle properly.
 // TODO: This function has grown too big. It needs to be fixed, via major
 // updates and fixes in key handling code
-func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,gocognit // See above
+func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,gocognit,maintidx // See above
 	switch {
 	// If move up Key is pressed, check the current state and executes
 	case slices.Contains(common.Hotkeys.ListUp, msg):
@@ -394,6 +394,7 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 	switch {
 	case slices.Contains(common.Hotkeys.CancelTyping, msg):
 		m.cancelTypingModal()
+	//nolint:goconst // key name literal
 	case m.typingModal.zipSources != nil && (msg == "tab" || msg == "shift+tab" || msg == "up" || msg == "down"):
 		m.typingModal.topDirFocused = !m.typingModal.topDirFocused
 	case m.typingModal.topDirFocused && isSpaceKey(msg):

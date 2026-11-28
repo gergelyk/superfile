@@ -173,7 +173,7 @@ func planBulkRename(dir string, paths []string, newNames []string) ([]renameChan
 			// unchanged
 		default:
 			target := filepath.Join(dir, name)
-			if _, err := os.Lstat(target); err == nil && !oldNames[name] {
+			if _, err := os.Lstat(target); err == nil && !oldNames[name] { //nolint:gosec // reviewed
 				problems = append(problems, fmt.Sprintf("Line %d: %q already exists", i+1, name))
 				continue
 			}

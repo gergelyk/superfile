@@ -73,15 +73,15 @@ func (m *model) terminalSizeWarnAfterFirstRender() string {
 
 func (m *model) typineModalRender() string {
 	previewPath := filepath.Join(m.typingModal.location, m.typingModal.textInput.Value())
+	if m.typingModal.pinLocation != "" {
+		previewPath = remote.Label(m.typingModal.pinLocation)
+	}
 
 	fileLocation := common.FilePanelTopDirectoryIconStyle.Render(" "+icon.Directory+icon.Space) +
 		common.FilePanelTopPathStyle.Render(
 			common.TruncateTextBeginning(previewPath, common.ModalWidth-common.InnerPadding, "..."),
 		) + "\n"
 
-	if m.typingModal.pinLocation != "" {
-		previewPath = remote.Label(m.typingModal.pinLocation)
-	}
 	confirmLabel := "Create"
 	if m.typingModal.pinLocation != "" {
 		confirmLabel = "Pin"

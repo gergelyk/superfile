@@ -69,10 +69,9 @@ func (m *model) handleRemoteResult(msg remotemodal.ResultMsg) tea.Cmd {
 type localCopyMsg struct {
 	BaseMessage
 
-	local    string
-	err      error
-	fallback bool
-	next     func(local string) tea.Cmd
+	local string
+	err   error
+	next  func(local string) tea.Cmd
 }
 
 func (msg localCopyMsg) ApplyToModel(m *model) tea.Cmd {
