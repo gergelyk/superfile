@@ -24,7 +24,7 @@ class RenameTest(GenericTestImpl):
             start_dir=DIR1,
             test_dirs=[DIR1],
             test_files=[(FILE1, tconst.FILE_TEXT1)],
-            key_inputs=[keys.KEY_CTRL_R, keys.KEY_BACKSPACE, '2', keys.KEY_ENTER],
+            key_inputs=[keys.KEY_CTRL_R, keys.KEY_RIGHT, keys.KEY_BACKSPACE, '2', keys.KEY_ENTER],
             validate_exists=[FILE1_RENAMED],
             validate_not_exists=[FILE1]
         )

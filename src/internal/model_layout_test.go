@@ -268,6 +268,10 @@ func testModelScrolling(t *testing.T, m *model) {
 			TeaUpdate(m, utils.TeaRuneKeyMsg(panel.focusKey))
 			// TODO: Add validation that we are actually at sidebar
 			testModelScrollingCore(t, m)
+			if m.focusPanel == sidebarFocus {
+				// The sidebar only accepts its own keys, so leave it explicitly
+				TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyEscape})
+			}
 		})
 	}
 }

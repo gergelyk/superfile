@@ -1,12 +1,14 @@
 package internal
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
@@ -17,6 +19,7 @@ func TestSidebarFocusedKeys(t *testing.T) {
 	dir2 := filepath.Join(curTestDir, "dir2")
 	utils.SetupDirectories(t, curTestDir, dir1, dir2)
 
+	require.NoError(t, os.MkdirAll(filepath.Dir(variable.PinnedFile), 0o755))
 	m := defaultTestModel(dir1)
 	require.NoError(t, m.sidebarModel.PinDirectory(dir1, "jk"))
 	require.NoError(t, m.sidebarModel.PinDirectory(dir2, "second"))
