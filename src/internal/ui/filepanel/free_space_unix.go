@@ -10,6 +10,6 @@ func getFreeSpace(path string) (uint64, bool) {
 	if err := unix.Statfs(path, &st); err != nil {
 		return 0, false
 	}
-	//nolint:unconvert,gosec // Field types differ between platforms, and they are not negative
+	//nolint:unconvert,gosec,nolintlint // Field types differ between platforms, and they are not negative
 	return uint64(st.Bavail) * uint64(st.Bsize), true
 }
