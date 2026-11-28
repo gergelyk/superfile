@@ -65,6 +65,9 @@ func (p *TeaProg) Send(msgs ...tea.Msg) {
 	for _, msg := range msgs {
 		p.prog.Send(msg)
 	}
+	// The event loop reads one message at a time. Once it accepts this nil,
+	// Update() has finished for every message sent above.
+	p.prog.Send(nil)
 }
 
 func (p *TeaProg) SendKey(key string) {
