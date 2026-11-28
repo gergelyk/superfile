@@ -70,7 +70,8 @@ func withRemoteSection(sections []string) []string {
 
 // loadPinned loads the pins and splits them into local directories and remote locations
 func loadPinned(pinnedMgr *PinnedManager, sections []string) ([]directory, []directory) {
-	if !slices.Contains(sections, utils.SidebarSectionPinned) && !slices.Contains(sections, utils.SidebarSectionRemote) {
+	if !slices.Contains(sections, utils.SidebarSectionPinned) &&
+		!slices.Contains(sections, utils.SidebarSectionRemote) {
 		return nil, nil
 	}
 	var local, remotes []directory

@@ -3,11 +3,12 @@ package sidebar
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/yorukot/superfile/src/internal/remote"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/yorukot/superfile/src/internal/remote"
 
 	"github.com/yorukot/superfile/src/pkg/utils"
 )

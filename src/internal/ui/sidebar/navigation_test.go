@@ -490,9 +490,19 @@ func Test_listDown(t *testing.T) {
 func TestSectionAndJumpNavigation(t *testing.T) {
 	d := func(name string) directory { return directory{Name: name, Location: "/" + name} }
 	s := Model{
-		directories: []directory{homeDividerDir, d("a"), d("b"), d("c"), pinnedDividerDir, d("p"), d("q"), diskDividerDir, d("x")},
-		height:      50,
-		cursor:      1,
+		directories: []directory{
+			homeDividerDir,
+			d("a"),
+			d("b"),
+			d("c"),
+			pinnedDividerDir,
+			d("p"),
+			d("q"),
+			diskDividerDir,
+			d("x"),
+		},
+		height: 50,
+		cursor: 1,
 	}
 
 	s.SectionDown()

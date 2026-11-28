@@ -94,7 +94,6 @@ func (m *model) executeOpenCommand() tea.Cmd {
 
 // launchOpen opens the file with the default application
 func launchOpen(filePath string) {
-
 	openCommand := "xdg-open"
 	switch runtime.GOOS {
 	case utils.OsDarwin:

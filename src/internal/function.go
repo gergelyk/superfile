@@ -6,12 +6,13 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/yorukot/superfile/src/internal/remote"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/yorukot/superfile/src/internal/remote"
 
 	tea "charm.land/bubbletea/v2"
 

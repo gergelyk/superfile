@@ -6,6 +6,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/ui"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/ui/rendering"
 )
@@ -82,8 +83,11 @@ func (s *Model) directoriesRender(curFilePanelFileLocation string,
 					// Like in the file panel, the text stays the same and only the background is emphasized
 					if bg := common.SidebarCursorRowBackground(); bg != nil {
 						renderStyle = renderStyle.Background(bg)
-						text := ansi.Truncate(shortcutPrefix(s.directories[i])+s.directories[i].Icon+" "+s.directories[i].Name,
-							s.width-common.BorderPadding, "")
+						text := ansi.Truncate(
+							shortcutPrefix(s.directories[i])+s.directories[i].Icon+" "+s.directories[i].Name,
+							s.width-common.BorderPadding,
+							"",
+						)
 						r.AddLines(renderStyle.Width(s.width - common.BorderPadding).Render(text))
 						continue
 					}

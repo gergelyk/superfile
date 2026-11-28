@@ -280,7 +280,7 @@ func rewriteTar(arch string, out io.Writer, mapName mapFunc, adds func(sink) err
 	}
 	defer in.Close()
 	var src io.Reader = in
-	var dst io.Writer = out
+	var dst = out
 	var gw *gzip.Writer
 	if KindOf(arch) == KindTgz {
 		gz, gzErr := gzip.NewReader(in)

@@ -105,7 +105,7 @@ func splitEditedLines(content string) []string {
 func (m *model) startBulkRename() tea.Cmd {
 	panel := m.getFocusedFilePanel()
 	paths := panel.GetSelectedLocationsSortedAsVisible()
-	if len(paths) < 2 || m.rejectRemote("Cannot rename") { //nolint:mnd // bulk rename needs multiple items
+	if len(paths) < 2 || m.rejectRemote("Cannot rename") {
 		return nil
 	}
 	lines := make([]string, len(paths))

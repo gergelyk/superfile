@@ -155,7 +155,9 @@ func LoadPrerenderedVariables() {
 		"No content to preview")
 	FilePreviewNoFileInfoText = wrapFilePreviewErrorMsg(
 		"Could not get file info")
-	FilePreviewRemoteText = wrapFilePreviewErrorMsg("No preview for remote files, press " + firstHotkey(Hotkeys.ViewFile) + " to view")
+	FilePreviewRemoteText = wrapFilePreviewErrorMsg(
+		"No preview for remote files, press " + firstHotkey(Hotkeys.ViewFile) + " to view",
+	)
 	FilePreviewUnsupportedFormatText = wrapFilePreviewErrorMsg(
 		"Unsupported formats")
 	FilePreviewUnsupportedFileMode = wrapFilePreviewErrorMsg(

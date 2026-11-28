@@ -285,8 +285,10 @@ func renderBody(path, rawURL string) (string, error) {
 	case kindHTML:
 		return toggled(sandboxFrame(string(data)), highlight(name, string(data))), nil
 	case kindMarkdown:
-		return toggled(`<iframe id="md" sandbox="allow-same-origin" class="frame"></iframe>`+jsonData(string(data))+markdownScript,
-			highlight(name, string(data))), nil
+		return toggled(
+			`<iframe id="md" sandbox="allow-same-origin" class="frame"></iframe>`+jsonData(string(data))+markdownScript,
+			highlight(name, string(data)),
+		), nil
 	case kindDrawio:
 		cfg, err := json.Marshal(map[string]any{
 			"highlight": "#0000ff", "nav": true, "resize": true,
@@ -301,7 +303,7 @@ func renderBody(path, rawURL string) (string, error) {
 		raw := highlight(name, string(data))
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, data, "", "    "); err != nil {
-			return raw, nil //nolint:nilerr // invalid JSON is shown as is
+			return raw, nil
 		}
 		return toggled(highlight(name, pretty.String()), raw), nil
 	case kindImage, kindText, kindPDF:
@@ -645,7 +647,7 @@ func launch(url string) error {
 	default:
 		for _, b := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"} {
 			if p, err := exec.LookPath(b); err == nil {
-				cmd = exec.Command(p, "--app="+url) //nolint:gosec // fixed browser names, local URL
+				cmd = exec.Command(p, "--app="+url)
 				break
 			}
 		}

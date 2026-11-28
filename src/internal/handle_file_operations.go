@@ -3,8 +3,6 @@ package internal
 import (
 	"errors"
 	"fmt"
-	"github.com/yorukot/superfile/src/internal/editors"
-	"github.com/yorukot/superfile/src/internal/ui/viewer"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -13,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yorukot/superfile/src/internal/editors"
+	"github.com/yorukot/superfile/src/internal/ui/viewer"
 
 	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/internal/trash"

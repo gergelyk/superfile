@@ -20,7 +20,16 @@ const (
 )
 
 // NameCases lists all supported cases in the order they are offered to the user
-var NameCases = []NameCase{SnakeCase, PascalCase, UpperCase, KebabCase, FlatCase, NaturalCase, PascalSnakeCase, NumberedCase}
+var NameCases = []NameCase{
+	SnakeCase,
+	PascalCase,
+	UpperCase,
+	KebabCase,
+	FlatCase,
+	NaturalCase,
+	PascalSnakeCase,
+	NumberedCase,
+}
 
 func (c NameCase) String() string {
 	switch c {

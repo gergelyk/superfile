@@ -92,12 +92,23 @@ func hexPage(f *os.File, hexURL string) (string, error) {
 		return "", err
 	}
 	urlJSON, _ := json.Marshal(hexURL)
-	return `<div class="hexinfo">` + strconv.FormatInt(info.Size(), 10) + ` bytes (loaded in fragments while scrolling)</div>` +
-		`<pre id="hex">` + hexRows(data, 0) + `</pre>` + `<script>
+	return `<div class="hexinfo">` + strconv.FormatInt(
+		info.Size(),
+		10,
+	) + ` bytes (loaded in fragments while scrolling)</div>` +
+		`<pre id="hex">` + hexRows(
+		data,
+		0,
+	) + `</pre>` + `<script>
 (() => {
   const pre = document.getElementById('hex');
-  const url = ` + string(urlJSON) + `;
-  let next = ` + strconv.FormatInt(next, 10) + `, busy = false;
+  const url = ` + string(
+		urlJSON,
+	) + `;
+  let next = ` + strconv.FormatInt(
+		next,
+		10,
+	) + `, busy = false;
   const more = async () => {
     if (busy || next < 0) return;
     busy = true;
