@@ -269,6 +269,10 @@ schema = 3
     version = 'v1.11.1'
     hash = 'sha256-sWfjkuKJyDllDEtnM8sb/pdLzPQmUYWYtmeWz/5suUc='
 
+  [mod.'github.com/studio-b12/gowebdav']
+    version = 'v0.13.0'
+    hash = 'sha256-N+tC6IHiTHp69Ijf00IA6mIkrahYaWakhohBe5LUhqE='
+
   [mod.'github.com/therootcompany/xz']
     version = 'v1.0.1'
     hash = 'sha256-SujtLzRINpXKEyldKuRYrTfhsLLop12PpdlY0F18/88='
@@ -312,6 +316,10 @@ schema = 3
   [mod.'golang.org/x/mod']
     version = 'v0.42.0'
     hash = 'sha256-jgjKlIzteE99u8/TbuZTk4cLAwDOVZePXaRwqEpYvPk='
+
+  [mod.'golang.org/x/net']
+    version = 'v0.62.0'
+    hash = 'sha256-BX+i/MyhVigz/sDRJNGydfkimaeAHAFtrRN//eXuZFY='
 
   [mod.'golang.org/x/sync']
     version = 'v0.25.0'
