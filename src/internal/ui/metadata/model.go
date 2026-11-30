@@ -288,7 +288,7 @@ func (m *Model) highlightLines(lines []string, data [][2]string, keyLen int, val
 		case key == keyOwnerGroup && strings.HasPrefix(value, rootOwner+" / "):
 			rootStyle := normal.Foreground(common.ProcessErrorStyle.GetForeground()).Bold(true)
 			styledValue = rootStyle.Render(rootOwner) + normal.Render(value[len(rootOwner):])
-		case (key == keyDataModified || key == keyDataAccessed) && len(value) >= dateHighlightLen:
+		case (key == keyDataModified || key == keyDataAccessed || key == keyDateCreated) && len(value) >= dateHighlightLen:
 			styledValue = normal.Render(value[:dateHighlightLen]) + dimmed.Render(value[dateHighlightLen:])
 		default:
 			styledValue = normal.Render(value)

@@ -16,6 +16,7 @@ const (
 	FileSizeColumnWidth       = 15
 	ModifyTimeSizeColumnWidth = 18
 	PermissionsColumnWidth    = 12
+	PropertyColumnWidth       = 28
 	ColumnHeaderHeight        = 1
 
 	// Delimiter between columns in the file panel.

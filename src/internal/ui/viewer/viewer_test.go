@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -64,4 +65,85 @@ func TestServer(t *testing.T) {
 	require.NoError(t, err)
 	defer bad.Body.Close()
 	assert.Equal(t, http.StatusNotFound, bad.StatusCode)
+}
+
+func TestDefaultEdit(t *testing.T) {
+	got := make(chan string, 1)
+	SetEditHandler(func(path string) { got <- path })
+	t.Cleanup(func() { SetEditHandler(nil) })
+	file := write(t, "b.txt", "hello")
+	url, err := URL(file, nil)
+	require.NoError(t, err)
+
+	page, err := http.Get(url)
+	require.NoError(t, err)
+	defer page.Body.Close()
+	body, err := io.ReadAll(page.Body)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "/default-edit/")
+
+	resp, err := http.Post(strings.Replace(url, "/v/", "/default-edit/", 1), "text/plain", nil)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, file, <-got)
+}
+
+func TestNavAndSelect(t *testing.T) {
+	selected := make(chan bool, 1)
+	SetNavHandler(func(delta int) (string, error) { return "/v/next" + strings.Repeat("x", delta), nil })
+	SetSelectHandler(func(toggle bool) bool { selected <- toggle; return toggle })
+	t.Cleanup(func() { SetNavHandler(nil); SetSelectHandler(nil) })
+	url, err := URL(write(t, "c.txt", "hello"), nil)
+	require.NoError(t, err)
+
+	resp, err := http.Post(strings.Replace(url, "/v/", "/nav/", 1)+"?d=1", "text/plain", nil)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, "/v/nextx", string(body))
+
+	resp2, err := http.Post(strings.Replace(url, "/v/", "/select/", 1)+"?toggle=1", "text/plain", nil)
+	require.NoError(t, err)
+	defer resp2.Body.Close()
+	assert.Equal(t, http.StatusOK, resp2.StatusCode)
+	body2, err := io.ReadAll(resp2.Body)
+	require.NoError(t, err)
+	assert.Equal(t, "1", string(body2))
+	assert.True(t, <-selected)
+}
+
+func TestOutlineOnlyForCode(t *testing.T) {
+	code, err := RenderPage(write(t, "o.go", "package o\n\nfunc F() {}\n"), "tok", nil)
+	require.NoError(t, err)
+	assert.Contains(t, code, `id="outline"`)
+
+	md, err := RenderPage(write(t, "o.md", "# hi\n"), "tok", nil)
+	require.NoError(t, err)
+	assert.NotContains(t, md, `id="outline"`)
+}
+
+func TestImageUsesThumbnail(t *testing.T) {
+	dir := t.TempDir()
+	orig := filepath.Join(dir, "p.png")
+	require.NoError(t, os.WriteFile(orig, []byte("original"), 0o600))
+	url, err := URL(orig, nil)
+	require.NoError(t, err)
+	get := func(u string) string {
+		resp, err := http.Get(u)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return string(b)
+	}
+	raw := strings.Replace(url, "/v/", "/raw/", 1)
+	assert.NotContains(t, get(url), "data-full")
+
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".thumbs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".thumbs", "p.png"), []byte("thumb"), 0o600))
+	assert.Contains(t, get(url), `?orig=1"`)
+	assert.Equal(t, "thumb", get(raw))
+	assert.Equal(t, "original", get(raw+"?orig=1"))
 }

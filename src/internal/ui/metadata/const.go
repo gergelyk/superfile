@@ -21,6 +21,7 @@ const keySize = "Size"
 const keySelectedSize = "Selected Size"
 const keyDataModified = "Date Modified"
 const keyDataAccessed = "Date Accessed"
+const keyDateCreated = "Date Created"
 const keyPermissions = "Permissions"
 const keyMd5Checksum = "MD5Checksum"
 const keyOwnerGroup = "Owner / Group"
@@ -46,7 +47,7 @@ const defaultCacheExpiration = 5 * time.Minute
 // Size and the selection size are always moved to the end while displaying.
 var sortPriority = func() map[string]int { //nolint: gochecknoglobals // This is effectively const.
 	order := []string{
-		keyName, keyFileType, keyPermissions, keyAttributes, keyDataModified, keyDataAccessed,
+		keyName, keyFileType, keyPermissions, keyAttributes, keyDataModified, keyDateCreated, keyDataAccessed,
 		keyOwnerGroup, keySymlink, keyArchitecture,
 	}
 	res := make(map[string]int, len(order))

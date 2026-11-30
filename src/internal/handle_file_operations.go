@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/yorukot/superfile/src/internal/editors"
+	"github.com/yorukot/superfile/src/internal/ui/helpmenu"
+	"github.com/yorukot/superfile/src/internal/ui/keyboardmap"
+	"github.com/yorukot/superfile/src/internal/ui/metadata"
 	"github.com/yorukot/superfile/src/internal/ui/viewer"
 
 	variable "github.com/yorukot/superfile/src/config"
@@ -636,11 +639,125 @@ func (m *model) openFileWithEditor() tea.Cmd {
 		slog.Error("Error while writing to chooser file, continuing with open via file editor", "error", err)
 	}
 
+	if panel.GetFocusedItem().Directory {
+		return nil
+	}
 	return m.withLocalCopy(panel.GetFocusedItem().Location, true, func(local string) tea.Cmd {
 		return tea.ExecProcess(editorCommand(local), func(err error) tea.Msg {
 			return editorFinished(local, err)
 		})
 	})
+}
+
+// ViewerEditMsg is sent when e is pressed in a viewer window
+type ViewerEditMsg struct {
+	BaseMessage
+
+	path string
+}
+
+func NewViewerEditMsg(path string) ViewerEditMsg { return ViewerEditMsg{path: path} }
+
+// ApplyToModel opens the viewed file with the default editor. The viewer closes its own window.
+func (msg ViewerEditMsg) ApplyToModel(m *model) tea.Cmd {
+	if variable.ChooserFile != "" {
+		return m.openFileWithEditor()
+	}
+	return tea.ExecProcess(editorCommand(msg.path), func(err error) tea.Msg {
+		return editorFinished(msg.path, err)
+	})
+}
+
+// ViewerNavMsg is sent when up or down is pressed in a viewer window
+type ViewerNavMsg struct {
+	BaseMessage
+
+	delta int
+	reply chan ViewerNavReply
+}
+
+// ViewerNavReply is the address of the viewer page of the new file, or an error
+type ViewerNavReply struct {
+	URL string
+	Err error
+}
+
+// NewViewerNavMsg returns the message and the channel that receives the address of the new page
+func NewViewerNavMsg(delta int) (ViewerNavMsg, <-chan ViewerNavReply) {
+	reply := make(chan ViewerNavReply, 1)
+	return ViewerNavMsg{delta: delta, reply: reply}, reply
+}
+
+// ApplyToModel moves the cursor to the next file in the given direction, skipping directories,
+// and prepares the viewer page of that file
+func (msg ViewerNavMsg) ApplyToModel(m *model) tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	step := 1
+	if msg.delta < 0 {
+		step = -1
+	}
+	for i := panel.GetCursor() + step; i >= 0 && i < panel.ElemCount(); i += step {
+		if panel.GetElementAtIdx(i).Directory {
+			continue
+		}
+		for panel.GetCursor() != i {
+			if step < 0 {
+				panel.ListUp()
+			} else {
+				panel.ListDown()
+			}
+		}
+		path := panel.GetFocusedItem().Location
+		return func() tea.Msg {
+			url, err := viewTarget(path)
+			msg.reply <- ViewerNavReply{URL: url, Err: err}
+			return nil
+		}
+	}
+	msg.reply <- ViewerNavReply{}
+	return nil
+}
+
+// ViewerSelectMsg is sent when a viewer window toggles or asks for the selection of the focused item
+type ViewerSelectMsg struct {
+	BaseMessage
+
+	toggle bool
+	reply  chan bool
+}
+
+// NewViewerSelectMsg returns the message and the channel that receives whether the item is selected
+func NewViewerSelectMsg(toggle bool) (ViewerSelectMsg, <-chan bool) {
+	reply := make(chan bool, 1)
+	return ViewerSelectMsg{toggle: toggle, reply: reply}, reply
+}
+
+// ApplyToModel toggles the selection of the focused item if requested, and reports it
+func (msg ViewerSelectMsg) ApplyToModel(m *model) tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	if msg.toggle {
+		panel.ToggleSelectFocusedItem()
+	}
+	msg.reply <- !panel.EmptyOrInvalid() && panel.CheckSelected(panel.GetFocusedItem().Location)
+	return nil
+}
+
+// viewTarget registers path with the viewer and returns the address of its page
+func viewTarget(path string) (string, error) {
+	var choices []viewer.Choice
+	for _, e := range editors.Resolve(path, false) {
+		if !e.Terminal {
+			choices = append(choices, viewer.Choice{Name: e.Name, Launch: e.Launch})
+		}
+	}
+	if remote.IsPath(path) {
+		local, err := fetchRemoteForView(path)
+		if err != nil {
+			return "", err
+		}
+		path = local
+	}
+	return viewer.URL(path, choices)
 }
 
 // openWithEditor opens the focused item with an external editor, asking which
@@ -661,13 +778,41 @@ func (m *model) openWithEditor() tea.Cmd {
 	}
 	m.pendingEditors = list
 	m.pendingEditPath = item.Location
+	m.pickerPurpose = pickEditor
 	m.editorPicker.Open("Open with", names)
 	return nil
+}
+
+// noProperty is the picker item that removes the property column
+const noProperty = "(none)"
+
+// openPropertyPicker asks which property of the items to show in a column of the focused file panel
+func (m *model) openPropertyPicker() {
+	items := append([]string{noProperty}, metadata.Properties()...)
+	m.pickerPurpose = pickProperty
+	m.editorPicker.Open("Column property", items)
+	m.editorPicker.ZeroBased = true
+	if i := slices.Index(items, m.getFocusedFilePanel().Property); i > 0 {
+		m.editorPicker.Cursor = i
+	}
 }
 
 func (m *model) confirmEditorPicker() tea.Cmd {
 	idx := m.editorPicker.Cursor
 	m.editorPicker.Close()
+	purpose := m.pickerPurpose
+	m.pickerPurpose = pickEditor
+	if purpose == pickProduct {
+		return m.generateProduct(idx)
+	}
+	if purpose == pickProperty {
+		property := ""
+		if idx > 0 && idx < len(m.editorPicker.Items) {
+			property = m.editorPicker.Items[idx]
+		}
+		m.getFocusedFilePanel().SetProperty(property)
+		return nil
+	}
 	if idx >= len(m.pendingEditors) {
 		return nil
 	}
@@ -740,6 +885,18 @@ func (m *model) viewFile() tea.Cmd {
 		if err := viewer.Open(path, choices); err != nil {
 			slog.Error("Error while opening viewer", "error", err)
 			return NewNotifyModalMsg(notify.New(true, "Cannot view file", err.Error(), notify.NoAction), reqID)
+		}
+		return nil
+	}
+}
+
+// openKeyboardMap shows the hotkeys on a picture of a keyboard in the browser-based viewer
+func openKeyboardMap() tea.Cmd {
+	body := keyboardmap.Render(helpmenu.Bindings()) + helpmenu.Table()
+	return func() tea.Msg {
+		if err := viewer.OpenPage("Keyboard layout", body); err != nil {
+			slog.Error("Error while opening the keyboard layout", "error", err)
+			return NewNotifyModalMsg(notify.New(true, "Cannot open keyboard layout", err.Error(), notify.NoAction), 0)
 		}
 		return nil
 	}

@@ -86,3 +86,25 @@ func TestSplitFileType(t *testing.T) {
 	assert.Equal(t, []string{"UTF-8", "Unicode text"}, splitFileType("UTF-8 Unicode text", 10))
 	assert.Equal(t, []string{"verylongwordwithoutspaces"}, splitFileType("verylongwordwithoutspaces", 10))
 }
+
+func TestPropertyValue(t *testing.T) {
+	assert.NotContains(t, Properties(), keyName)
+	assert.NotContains(t, Properties(), keySelectedSize)
+	assert.Contains(t, Properties(), keyDateCreated)
+
+	path := filepath.Join(t.TempDir(), "f.txt")
+	require.NoError(t, os.WriteFile(path, []byte("hello"), 0o600))
+	info, err := os.Lstat(path)
+	require.NoError(t, err)
+	assert.Equal(t, "5 B", PropertyValue(path, info, keySize))
+	assert.Equal(t, "rw------- / 600", PropertyValue(path, info, keyPermissions))
+
+	ready := make(chan struct{}, 1)
+	SetPropertyNotifier(func() { ready <- struct{}{} })
+	t.Cleanup(func() { SetPropertyNotifier(nil) })
+	assert.Equal(t, "...", PropertyValue(path, info, keyOwnerGroup))
+	<-ready
+	if runtime.GOOS != "windows" {
+		assert.Contains(t, PropertyValue(path, info, keyOwnerGroup), " / ")
+	}
+}

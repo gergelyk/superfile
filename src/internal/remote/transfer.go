@@ -74,7 +74,7 @@ func createAny(p string, mode os.FileMode) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := c.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	f, err := c.Create(rel)
 	if err != nil {
 		return nil, wrapErr(h, err)
 	}

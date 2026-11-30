@@ -89,6 +89,9 @@ func (m *model) typineModalRender() string {
 	if m.typingModal.zipSources != nil {
 		confirmLabel = "Zip"
 	}
+	if m.typingModal.md5Sources != nil {
+		confirmLabel = "Generate"
+	}
 	confirm := common.ModalConfirm.Render(" (" + common.Hotkeys.ConfirmTyping[0] + ") " + confirmLabel + " ")
 	errLine := common.ProcessErrorStyle.Render(
 		common.TruncateText(m.typingModal.err, common.ModalWidth-common.InnerPadding, "..."))

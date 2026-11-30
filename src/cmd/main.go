@@ -13,6 +13,8 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
+	"github.com/yorukot/superfile/src/internal/ui/metadata"
+	"github.com/yorukot/superfile/src/internal/ui/viewer"
 	"github.com/yorukot/superfile/src/pkg/utils"
 
 	tea "charm.land/bubbletea/v2"
@@ -161,6 +163,19 @@ func spfAppAction(_ context.Context, c *cli.Command) error {
 
 	p := tea.NewProgram(internal.InitialModel(firstPanelPaths, previewOpen, firstUse))
 	remote.SetCacheTTL(time.Duration(common.Config.RemoteCacheSeconds) * time.Second)
+	viewer.SetEditHandler(func(path string) { p.Send(internal.NewViewerEditMsg(path)) })
+	viewer.SetNavHandler(func(delta int) (string, error) {
+		msg, reply := internal.NewViewerNavMsg(delta)
+		p.Send(msg)
+		r := <-reply
+		return r.URL, r.Err
+	})
+	viewer.SetSelectHandler(func(toggle bool) bool {
+		msg, reply := internal.NewViewerSelectMsg(toggle)
+		p.Send(msg)
+		return <-reply
+	})
+	metadata.SetPropertyNotifier(func() { p.Send(internal.PropertiesReadyMsg{}) })
 	remote.SetNotifier(func() { p.Send(remote.UpdatedMsg{}) })
 	if _, err := p.Run(); err != nil {
 		utils.PrintfAndExitf("Alas, there's been an error: %v", err)

@@ -179,6 +179,18 @@ func dimStyle(base lipgloss.Style, fg color.Color, bgColor color.Color) lipgloss
 	return base.Faint(true)
 }
 
+// FilePanelItemRenderDimmed is like FilePanelItemRender, but with the text dimmed
+func FilePanelItemRenderDimmed(
+	data string, width int, isSelected bool, bgColor color.Color, alignment lipgloss.Position,
+) string {
+	style := FilePanelStyle
+	if isSelected {
+		style = FilePanelItemSelectedStyle
+	}
+	style = dimStyle(style, style.GetForeground(), bgColor)
+	return filePanelItemRenderStyled(data, width, style, bgColor, alignment)
+}
+
 // RenderSuffixColumn renders the suffix of the name for the column before the icon,
 // followed by a space. It is empty unless suffixes are in the left column.
 func RenderSuffixColumn(
@@ -189,8 +201,8 @@ func RenderSuffixColumn(
 	}
 	_, ext := SplitSuffix(name, mode)
 	base := style.Background(bgColor)
-	return dimStyle(base, style.GetForeground(), bgColor).Width(extWidth).Render(strings.TrimPrefix(ext, ".")) +
-		base.Render(" ")
+	dim := dimStyle(base, style.GetForeground(), bgColor).Width(extWidth).Align(lipgloss.Right)
+	return dim.Render(strings.TrimPrefix(ext, ".")) + base.Render(" ")
 }
 
 // RenderFileName renders a file name padded to width, with the suffix dimmed.

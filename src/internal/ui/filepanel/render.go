@@ -133,7 +133,7 @@ func (m *Model) renderFooter(r *rendering.Renderer, selectedCount uint) {
 
 func (m *Model) renderColumnHeaders(r *rendering.Renderer) {
 	var builder strings.Builder
-	for _, column := range m.columns {
+	for _, column := range m.displayColumns() {
 		builder.WriteString(column.RenderHeader())
 	}
 	r.AddLines(builder.String())
@@ -145,6 +145,7 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) {
 		return
 	}
 	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
+	columns := m.displayColumns()
 
 	for itemIndex := m.renderIndex; itemIndex < end; itemIndex++ {
 		if m.Renaming && itemIndex == m.GetCursor() {
@@ -152,7 +153,7 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) {
 			continue
 		}
 		var builder strings.Builder
-		for _, column := range m.columns {
+		for _, column := range columns {
 			colData := column.Render(itemIndex)
 			builder.WriteString(colData)
 		}

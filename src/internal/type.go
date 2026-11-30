@@ -79,6 +79,8 @@ type model struct {
 	remoteModal     remotemodal.Model
 	sortModal       sortmodel.Model
 	editorPicker    editorpicker.Model
+	// pickerPurpose tells what editorPicker lists, as it is also used for other choices than editors
+	pickerPurpose   pickerPurpose
 	pendingEditors  []editors.Editor
 	pendingEditPath string
 	spfError        spferror.Model
@@ -122,6 +124,8 @@ type typingModal struct {
 	textInput textinput.Model
 	// zipSources is set when the modal asks for the name of a zip file instead of a new item name
 	zipSources []string
+	// md5Sources is set when the modal asks for the name of the checksum file for these files
+	md5Sources []string
 	// pinLocation is set when the modal asks for the name of a bookmark for that location
 	pinLocation string
 	// The name up to nameSelectEnd (runes) is selected, typing replaces it

@@ -1,9 +1,12 @@
-// Package remotemodal is the dialog used to connect to a remote host over SSH.
+// Package remotemodal is the dialog used to connect to a remote host over SSH or WebDAV.
 // Passwords are only kept in the input while typing, and in a command closure while connecting.
+// A WebDAV client keeps its password in memory until it is disconnected.
 package remotemodal
 
 import (
 	"errors"
+	"net"
+	"net/url"
 	"os/user"
 	"strconv"
 	"strings"
@@ -26,15 +29,33 @@ const (
 )
 
 const (
-	fieldUser = iota
-	fieldServer
-	fieldPort
-	fieldCount
+	tabSSH = iota
+	tabWebDAV
+	tabCount
 )
 
 const (
-	defaultPort = "22"
-	modalHeight = 12
+	fieldUser = iota
+	fieldServer
+	fieldPort
+	fieldURL
+	fieldDavUser
+	fieldDavPassword
+	fieldCount
+)
+
+// Fields of each tab are the range [start, end)
+var tabFields = [tabCount][2]int{ //nolint:gochecknoglobals // constant table
+	tabSSH:    {fieldUser, fieldURL},
+	tabWebDAV: {fieldURL, fieldCount},
+}
+
+const (
+	defaultPort  = "22"
+	modalHeight  = 14
+	switchTabKey = "ctrl+t"
+	portHTTP     = 80
+	portHTTPS    = 443
 )
 
 // ResultMsg reports the outcome of a connection attempt
@@ -48,6 +69,7 @@ type ResultMsg struct {
 type Model struct {
 	open     bool
 	step     step
+	tab      int
 	inputs   [fieldCount]textinput.Model
 	focus    int
 	sel      common.InputSelection
@@ -83,6 +105,16 @@ func (m *Model) Open(host remote.Host, target string) {
 	m.inputs[fieldUser] = newInput("user")
 	m.inputs[fieldServer] = newInput("server")
 	m.inputs[fieldPort] = newInput(defaultPort)
+	m.inputs[fieldURL] = newInput("https://server/path")
+	m.inputs[fieldDavUser] = newInput("user (optional)")
+	m.inputs[fieldDavPassword] = newInput("password (optional)")
+	m.inputs[fieldDavPassword].EchoMode = textinput.EchoPassword
+	m.tab = tabSSH
+	if host.IsWebDAV() {
+		m.tab = tabWebDAV
+		m.openDav(host, target)
+		return
+	}
 	if host.User == "" {
 		if u, err := user.Current(); err == nil {
 			host.User = u.Username
@@ -99,6 +131,37 @@ func (m *Model) Open(host remote.Host, target string) {
 	if host.Addr != "" {
 		m.focus = fieldUser
 	}
+	m.syncFocus()
+}
+
+// openDav prefills the WebDAV tab
+func (m *Model) openDav(host remote.Host, target string) {
+	_, rel, ok := remote.Split(target)
+	if !ok {
+		rel = ""
+	}
+	u := url.URL{Scheme: host.Scheme, Host: host.Addr, Path: rel}
+	if (host.Scheme == remote.SchemeHTTP && host.Port != portHTTP) ||
+		(host.Scheme == remote.SchemeHTTPS && host.Port != portHTTPS) {
+		u.Host = net.JoinHostPort(host.Addr, strconv.Itoa(host.Port))
+	}
+	m.inputs[fieldURL].SetValue(u.String())
+	m.inputs[fieldDavUser].SetValue(host.User)
+	m.focus = fieldDavPassword
+	m.syncFocus()
+}
+
+func (m *Model) switchTab() {
+	m.tab = (m.tab + 1) % tabCount
+	m.focus = tabFields[m.tab][0]
+	m.err = ""
+	m.syncFocus()
+}
+
+// moveFocus moves the focus by delta fields, staying within the tab
+func (m *Model) moveFocus(delta int) {
+	start, end := tabFields[m.tab][0], tabFields[m.tab][1]
+	m.focus = start + (m.focus-start+delta+end-start)%(end-start)
 	m.syncFocus()
 }
 
@@ -135,11 +198,54 @@ func (m *Model) readHost() (remote.Host, error) {
 	return h, nil
 }
 
+// readDav parses the WebDAV tab. It returns the host, the password and the
+// encoded location to open.
+func (m *Model) readDav() (remote.Host, string, string, error) {
+	raw := strings.TrimSpace(m.inputs[fieldURL].Value())
+	if raw == "" {
+		return remote.Host{}, "", "", errors.New("url is required")
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return remote.Host{}, "", "", errors.New("invalid url")
+	}
+	h := remote.Host{
+		User:   strings.TrimSpace(m.inputs[fieldDavUser].Value()),
+		Addr:   u.Hostname(),
+		Scheme: strings.ToLower(u.Scheme),
+	}
+	switch h.Scheme {
+	case remote.SchemeHTTP:
+		h.Port = portHTTP
+	case remote.SchemeHTTPS:
+		h.Port = portHTTPS
+	default:
+		return h, "", "", errors.New("url must start with http:// or https://")
+	}
+	if p := u.Port(); p != "" {
+		port, convErr := strconv.Atoi(p)
+		if convErr != nil || port < 1 || port > 65535 {
+			return h, "", "", errors.New("invalid port")
+		}
+		h.Port = port
+	}
+	return h, m.inputs[fieldDavPassword].Value(), h.Path(u.Path), nil
+}
+
 func (m *Model) connect(password string) tea.Cmd {
 	m.step = stepConnecting
 	m.err = ""
 	h := m.host
 	target := m.Target
+	if h.IsWebDAV() {
+		return func() tea.Msg {
+			_, rel, _ := remote.Split(target)
+			return ResultMsg{Host: h, Err: remote.ConnectDAV(h, password, rel), Path: target}
+		}
+	}
 	return func() tea.Msg {
 		res := ResultMsg{Host: h, Err: remote.Connect(h, password), Path: target}
 		if res.Err == nil && res.Path == "" {
@@ -190,12 +296,21 @@ func (m *Model) formKey(msg tea.KeyPressMsg, key string) tea.Cmd {
 	switch {
 	case isCancel(key) || key == "esc":
 		m.Close()
+	case key == switchTabKey:
+		m.switchTab()
 	case key == "tab" || key == "down":
-		m.focus = (m.focus + 1) % fieldCount
-		m.syncFocus()
+		m.moveFocus(1)
 	case key == "shift+tab" || key == "up":
-		m.focus = (m.focus + fieldCount - 1) % fieldCount
-		m.syncFocus()
+		m.moveFocus(-1)
+	case isConfirm(key) && m.tab == tabWebDAV:
+		h, pw, target, err := m.readDav()
+		if err != nil {
+			m.err = err.Error()
+			return nil
+		}
+		m.host = h
+		m.Target = target
+		return m.connect(pw)
 	case isConfirm(key):
 		h, err := m.readHost()
 		if err != nil {
@@ -278,18 +393,24 @@ func (m *Model) Host() remote.Host { return m.host }
 
 func (m *Model) Render() string {
 	var sb strings.Builder
-	title := "Connect to a remote host (SSH)"
+	title := "Connect to a remote host"
 	sb.WriteString(common.ModalTitleStyle.Render(" "+title) + "\n\n")
 	switch m.step {
 	case stepForm:
-		labels := [fieldCount]string{"User   ", "Server ", "Port   "}
-		for i := range m.inputs {
+		sb.WriteString(m.renderTabs() + "\n\n")
+		labels := [fieldCount]string{"User   ", "Server ", "Port   ", "URL    ", "User   ", "Pass   "}
+		start, end := tabFields[m.tab][0], tabFields[m.tab][1]
+		for i := start; i < end; i++ {
 			label := " " + labels[i] + ": "
 			view := common.RenderModalInput(&m.inputs[i], i == m.focus, &m.sel, m.inputWidth(label))
 			sb.WriteString(common.ModalStyle.Render(label) + view + "\n")
 		}
-		sb.WriteString("\n" + common.ModalStyle.Render(" Default ssh keys and ssh-agent are tried first,") + "\n")
-		sb.WriteString(common.ModalStyle.Render(" otherwise the password is asked (never saved).") + "\n")
+		if m.tab == tabWebDAV {
+			sb.WriteString("\n" + common.ModalStyle.Render(" The password is kept in memory while connected.") + "\n")
+		} else {
+			sb.WriteString("\n" + common.ModalStyle.Render(" Default ssh keys and ssh-agent are tried first,") + "\n")
+			sb.WriteString(common.ModalStyle.Render(" otherwise the password is asked (never saved).") + "\n")
+		}
 	case stepConnecting:
 		sb.WriteString(common.ModalStyle.Render(" Connecting to "+m.host.String()+" ...") + "\n")
 		sb.WriteString("\n" + common.ModalStyle.Render(" (esc) to cancel") + "\n")
@@ -311,6 +432,22 @@ func (m *Model) Render() string {
 		lines[i] = common.ModalStyle.Width(m.Width - common.BorderPadding).Render(lines[i])
 	}
 	return common.ModalBorderStyle(modalHeight, m.Width).Render(strings.Join(lines, "\n"))
+}
+
+func (m *Model) renderTabs() string {
+	names := [tabCount]string{"SSH", "WebDAV"}
+	var sb strings.Builder
+	sb.WriteString(common.ModalStyle.Render(" "))
+	for i, name := range names {
+		if i == m.tab {
+			sb.WriteString(common.ModalTitleStyle.Render("[" + name + "]"))
+		} else {
+			sb.WriteString(common.ModalStyle.Render(" " + name + " "))
+		}
+		sb.WriteString(common.ModalStyle.Render(" "))
+	}
+	sb.WriteString(common.ModalStyle.Render("(" + switchTabKey + ")"))
+	return sb.String()
 }
 
 // inputWidth is what is left of the line after the label, the inputs use all of it

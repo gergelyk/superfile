@@ -50,6 +50,8 @@ type Model struct {
 	LastTimeGetElement time.Time
 	TargetFile         string             // filename to position cursor on after load
 	columns            []columnDefinition // columns for rendering
+	// Property is shown in an additional column on the right. Empty means none.
+	Property string
 }
 
 // Record for directory navigation
@@ -84,4 +86,5 @@ type columnDefinition struct {
 	Size         int
 	HeaderAlign  lipgloss.Position
 	columnRender columnRenderer
+	isProperty   bool
 }

@@ -1,10 +1,13 @@
 package helpmenu
 
 import (
+	"html"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/ui/keyboardmap"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
@@ -67,6 +70,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		{
 			hotkey:         common.Hotkeys.Refresh,
 			description:    "Refresh panels (local and remote)",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.OpenKeyboardMap,
+			description:    "Show the hotkeys on a keyboard (in a browser)",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -339,6 +347,26 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: normalType,
 		},
 		{
+			hotkey:         common.Hotkeys.ChooseColumnProperty,
+			description:    "Show a property of the items in a column",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.GenerateProducts,
+			description:    "Generate a .md5 file or GPG signatures (.asc) of the selected files",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.GenerateThumbnails,
+			description:    "Generate thumbnails (.thumbs) of the selected images",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.VerifyFile,
+			description:    "Verify the GPG signature (.asc) or the checksums (.md5) under the cursor",
+			hotkeyWorkType: normalType,
+		},
+		{
 			hotkey:         common.Hotkeys.OpenCurrentDirectoryWithEditor,
 			description:    "Open current directory in editor",
 			hotkeyWorkType: normalType,
@@ -384,6 +412,48 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 	}
 
 	return data
+}
+
+// bookmarksSection is the title of the first section that is not about the file panels
+const bookmarksSection = "Bookmarks pane"
+
+// Bindings returns the hotkeys of the file panels with their descriptions
+func Bindings() []keyboardmap.Binding {
+	var result []keyboardmap.Binding
+	for _, d := range getData() {
+		if strings.HasPrefix(d.subTitle, bookmarksSection) {
+			break
+		}
+		if d.subTitle == "" && d.description != "" && !slices.Contains(d.hotkey, "spf") {
+			result = append(result, keyboardmap.Binding{Keys: d.hotkey, Description: d.description})
+		}
+	}
+	return result
+}
+
+// Table returns all the hotkeys, grouped in sections, as an HTML table
+func Table() string {
+	var sb strings.Builder
+	sb.WriteString("<style>.ht{border-collapse:collapse;margin:24px auto;font-size:13px}" +
+		".ht td,.ht th{padding:3px 12px;border-bottom:1px solid #30363d;text-align:left}" +
+		".ht th{color:#58a6ff;padding-top:14px}.ht td:first-child{font-family:monospace;color:#c9d1d9}</style>" +
+		"<table class=\"ht\">")
+	for _, d := range getData() {
+		if d.subTitle != "" {
+			sb.WriteString("<tr><th colspan=\"2\">" + html.EscapeString(d.subTitle) + "</th></tr>")
+			continue
+		}
+		var keys []string
+		for _, k := range d.hotkey {
+			if k != "" {
+				keys = append(keys, html.EscapeString(k))
+			}
+		}
+		sb.WriteString("<tr><td>" + strings.Join(keys, ", ") + "</td><td>" +
+			html.EscapeString(d.description) + "</td></tr>")
+	}
+	sb.WriteString("</table>")
+	return sb.String()
 }
 
 func removeOrphanSections(items []hotkeydata) []hotkeydata {

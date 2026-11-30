@@ -163,6 +163,9 @@ func getMetaDataUnsorted(filePath string, metadataFocused bool, et *exiftool.Exi
 		size = [2]string{keySize, formatSizes(usage.Apparent, usage.Disk)}
 	}
 	res.data = append(res.data, name, size, modifyDate, permissions, ownerGroup)
+	if created, ok := getCreationTime(filePath, fileInfo); ok {
+		res.data = append(res.data, [2]string{keyDateCreated, created.String()})
+	}
 	res.mode = fileInfo.Mode()
 	res.hasMode = true
 

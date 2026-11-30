@@ -22,6 +22,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui"
 	"github.com/yorukot/superfile/src/internal/ui/rendering"
+	"github.com/yorukot/superfile/src/pkg/thumbs"
 )
 
 // Files inside archives bigger than this are not extracted for preview
@@ -243,7 +244,7 @@ func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 
 	if isImageFile(itemPath) {
 		return m.renderImagePreview(
-			r, itemPath, contentWidth, contentHeight,
+			r, thumbs.Lookup(itemPath), contentWidth, contentHeight,
 			fullModelWidth-previewWidth, kittyClear)
 	}
 

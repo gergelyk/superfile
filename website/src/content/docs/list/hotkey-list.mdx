@@ -23,11 +23,12 @@ These are the default hotkeys and you can [change](/configure/custom-hotkeys) th
 | Confirm typing                                | `enter`               | `confirm_typing`    |
 | Cancel typing                                 | `ctrl+c`, `esc`       | `cancel_typing`     |
 | Open help menu (hotkey list)                  | `?`                   | `open_help_menu`    |
+| Show hotkeys on a keyboard (in a browser)     | `f1`                  | `open_keyboard_map` |
 | Open prompt in shell mode                     | `:`                   | `open_command_line` |
 | Open prompt in spf mode                       | `>`                   | `open_spf_prompt`   |
 | Open zoxide navigation modal                  | `z`                   | `open_zoxide`       |
 | Refresh file panels (local and remote)        | `r`                   | `refresh`           |
-| Connect to a remote host over SSH (new panel) | `s`                   | `open_remote`       |
+| Connect to a remote host over SSH or WebDAV (new panel)| `s`                   | `open_remote`       |
 
 :::note
 
@@ -61,8 +62,8 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | --------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------- |
 | Up                                                              | `up`, `k`                   | `list_up`                                                        |
 | Down                                                            | `down`, `j`                 | `list_down`                                                      |
-| Jump up by several items                                        | `ctrl+up`                   | `list_jump_up`                                                   |
-| Jump down by several items                                      | `ctrl+down`                 | `list_jump_down`                                                 |
+| Jump up by several items                                        | `ctrl+up`, `ctrl+k`         | `list_jump_up`                                                   |
+| Jump down by several items                                      | `ctrl+down`, `ctrl+j`       | `list_jump_down`                                                 |
 | Page up                                                         | `pgup`                      | `page_up`                                                        |
 | Page down                                                       | `pgdown`                    | `page_down`                                                      |
 | Return to parent folder                                         | `h`, `left`, `backspace`    | `parent_directory`                                               |
@@ -99,4 +100,8 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Open file with your default editor | `e` | `open_file_with_editor` (normal mode) |
 | View file in a browser window (text, images, Excalidraw, Mermaid, draw.io) | `f3` | `view_file` (normal mode) |
 | Open item with an external editor (picker if several) | `E` (shift+e), `f4` | `open_with_editor` (normal mode) |
+| Show a property (file type, permissions, dates, ...) of the items in a column | `\` | `choose_column_property` (normal mode) |
+| Generate a .md5 file or GPG signatures (.asc) of the selected files | `G` | `generate_products` (normal mode) |
+| Generate thumbnails (.thumbs) of the selected images | `T` | `generate_thumbnails` (normal mode) |
+| Verify the .asc signature or the .md5 checksums under the cursor | `g` | `verify_file` (normal mode) |
 | Open current directory with default editor | `alt+e` | `open_current_directory_with_editor` (normal mode) |

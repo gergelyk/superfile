@@ -315,6 +315,9 @@ func Home(h Host) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if h.IsWebDAV() {
+		return h.Path("/"), nil
+	}
 	home, err := c.RealPath(".")
 	if err != nil {
 		return "", wrapErr(h, err)
@@ -347,11 +350,7 @@ func CreateFile(p string) error {
 		return err
 	}
 	defer invalidate()
-	f, err := c.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
-	if err != nil {
-		return wrapErr(h, err)
-	}
-	return wrapErr(h, f.Close())
+	return wrapErr(h, c.CreateEmpty(rel))
 }
 
 // RemoveAll deletes the remote path and everything inside it

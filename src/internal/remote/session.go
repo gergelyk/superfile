@@ -45,8 +45,9 @@ func (e *UnknownHostError) Error() string {
 }
 
 type session struct {
-	ssh  *ssh.Client
-	sftp *sftp.Client
+	// ssh is nil for WebDAV
+	ssh *ssh.Client
+	be  backend
 }
 
 var (
@@ -100,7 +101,25 @@ func Connect(h Host, password string) error {
 		return fmt.Errorf("cannot start sftp: %w", err)
 	}
 	mu.Lock()
-	sessions[h] = &session{ssh: client, sftp: sc}
+	sessions[h] = &session{ssh: client, be: sftpBackend{sc}}
+	mu.Unlock()
+	invalidate()
+	return nil
+}
+
+// ConnectDAV connects to a WebDAV server. The password is kept in memory for the requests
+// until the host is disconnected. p is a path on the server that must be accessible, it
+// is used to check the credentials.
+func ConnectDAV(h Host, password, p string) error {
+	if Connected(h) {
+		return nil
+	}
+	b := newDavBackend(h, password)
+	if err := checkDav(b, p); err != nil {
+		return err
+	}
+	mu.Lock()
+	sessions[h] = &session{be: b}
 	mu.Unlock()
 	invalidate()
 	return nil
@@ -216,14 +235,14 @@ func keyFileSigners() []ssh.Signer {
 	return signers
 }
 
-func client(h Host) (*sftp.Client, error) {
+func client(h Host) (backend, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	s := sessions[h]
 	if s == nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotConnected, h)
 	}
-	return s.sftp, nil
+	return s.be, nil
 }
 
 // Disconnect closes the connection to the host
@@ -233,8 +252,10 @@ func Disconnect(h Host) {
 	delete(sessions, h)
 	mu.Unlock()
 	if s != nil {
-		_ = s.sftp.Close()
-		_ = s.ssh.Close()
+		_ = s.be.Close()
+		if s.ssh != nil {
+			_ = s.ssh.Close()
+		}
 	}
 	invalidate()
 }
@@ -252,10 +273,19 @@ func CloseAll() {
 	}
 }
 
-// wrapErr makes errors from sftp behave like the ones from the os package
+// wrapErr makes errors from sftp and WebDAV behave like the ones from the os package
 func wrapErr(h Host, err error) error {
 	if err == nil {
 		return nil
+	}
+	if h.IsWebDAV() {
+		if davStatus(err) != 0 {
+			if wrapped := wrapDavErr(err); wrapped != nil {
+				return wrapped
+			}
+			return err
+		}
+		return wrapNetErr(h, err)
 	}
 	var status *sftp.StatusError
 	if errors.As(err, &status) {
@@ -267,6 +297,10 @@ func wrapErr(h Host, err error) error {
 		}
 		return err
 	}
+	return wrapNetErr(h, err)
+}
+
+func wrapNetErr(h Host, err error) error {
 	var netErr net.Error
 	if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) || errors.As(err, &netErr) ||
 		strings.Contains(err.Error(), "connection lost") {

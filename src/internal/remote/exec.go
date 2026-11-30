@@ -23,6 +23,9 @@ func Exec(dirPath string, command string, timeout time.Duration) (int, string, e
 	if s == nil {
 		return -1, "", fmt.Errorf("%w: %s", ErrNotConnected, h)
 	}
+	if s.ssh == nil {
+		return -1, "", errors.New("commands cannot be run on WebDAV servers")
+	}
 	sess, err := s.ssh.NewSession()
 	if err != nil {
 		return -1, "", wrapErr(h, err)

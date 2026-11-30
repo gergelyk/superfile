@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"errors"
 	"net"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -14,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/net/webdav"
 )
 
 const testPassword = "secret"
@@ -219,4 +223,65 @@ func TestReadDirCachedDoesNotBlock(t *testing.T) {
 	entries, err := ReadDirCached(h.Path(dir))
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
+}
+
+func TestWebDAVHostPath(t *testing.T) {
+	h := Host{User: "me", Addr: "example.com", Port: 443, Scheme: SchemeHTTPS}
+	got, rel, ok := Split(h.Path("/dav/files"))
+	assert.True(t, ok)
+	assert.Equal(t, h, got)
+	assert.Equal(t, "/dav/files", rel)
+
+	anon := Host{Addr: "localhost", Port: 8080, Scheme: SchemeHTTP}
+	got, _, ok = Split(anon.Path("/"))
+	assert.True(t, ok)
+	assert.Equal(t, anon, got)
+	assert.Equal(t, "http://localhost/x", Label(anon.Path("/x")))
+}
+
+func TestWebDAVFilesystemAndTransfers(t *testing.T) {
+	root := t.TempDir()
+	srv := httptest.NewServer(&webdav.Handler{FileSystem: webdav.Dir(root), LockSystem: webdav.NewMemLS()})
+	t.Cleanup(srv.Close)
+	u, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	port, err := strconv.Atoi(u.Port())
+	require.NoError(t, err)
+	h := Host{Addr: u.Hostname(), Port: port, Scheme: SchemeHTTP}
+	require.NoError(t, ConnectDAV(h, "", "/"))
+	t.Cleanup(func() { Disconnect(h) })
+	ClearCache()
+
+	home, err := Home(h)
+	require.NoError(t, err)
+	assert.Equal(t, h.Path("/"), home)
+
+	require.NoError(t, MkdirAll(h.Path("/a/b")))
+	require.NoError(t, CreateFile(h.Path("/a/empty.txt")))
+	require.Error(t, CreateFile(h.Path("/a/empty.txt")))
+	_, err = Stat(h.Path("/missing"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+
+	src := filepath.Join(t.TempDir(), "data.txt")
+	require.NoError(t, os.WriteFile(src, []byte("hello"), 0o600))
+	require.NoError(t, Copy(src, h.Path("/a/b/data.txt"), nil))
+	content, err := os.ReadFile(filepath.Join(root, "a", "b", "data.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(content))
+
+	local := filepath.Join(t.TempDir(), "copy")
+	require.NoError(t, Copy(h.Path("/a"), local, nil))
+	content, err = os.ReadFile(filepath.Join(local, "b", "data.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(content))
+
+	require.NoError(t, Move(h.Path("/a/b"), h.Path("/moved"), nil))
+	assert.False(t, Exists(h.Path("/a/b")))
+	assert.True(t, Exists(h.Path("/moved/data.txt")))
+
+	require.NoError(t, RemoveAll(h.Path("/moved")))
+	assert.False(t, Exists(h.Path("/moved")))
+
+	_, _, err = Exec(h.Path("/"), "true", time.Second)
+	require.Error(t, err)
 }

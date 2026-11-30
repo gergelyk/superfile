@@ -29,6 +29,8 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
+
+	"github.com/yorukot/superfile/src/pkg/thumbs"
 )
 
 const (
@@ -100,19 +102,73 @@ type Choice struct {
 	Launch func(path string) error
 }
 
+var editHandler func(path string) //nolint:gochecknoglobals // shared app state
+
+// SetEditHandler sets the function called, from another goroutine, when e is pressed in a
+// viewer window. It should open the file with the default editor.
+func SetEditHandler(fn func(path string)) {
+	mu.Lock()
+	editHandler = fn
+	mu.Unlock()
+}
+
+var (
+	navHandler    func(delta int) (string, error) //nolint:gochecknoglobals // shared app state
+	selectHandler func(toggle bool) bool          //nolint:gochecknoglobals // shared app state
+)
+
+// SetNavHandler sets the function called when up or down is pressed in a viewer window. It moves
+// the cursor of the file panel by delta files and returns the address of the viewer page of the
+// new file, or an empty string if there is none.
+func SetNavHandler(fn func(delta int) (string, error)) {
+	mu.Lock()
+	navHandler = fn
+	mu.Unlock()
+}
+
+// SetSelectHandler sets the function called when space is pressed in a viewer window. It toggles
+// the selection of the focused item of the file panel when toggle is set. It returns whether
+// the item is selected.
+func SetSelectHandler(fn func(toggle bool) bool) {
+	mu.Lock()
+	selectHandler = fn
+	mu.Unlock()
+}
+
 type entry struct {
 	path    string
 	editors []Choice
+	// doc is a complete page that is served as it is, instead of rendering path
+	doc string
 }
 
 // Open serves path and opens it in a browser window. Pressing E or F4 in the
-// window launches one of the editors.
+// window launches one of the editors, and e the default editor. The window closes
+// after that.
 func Open(path string, editors []Choice) error {
 	url, err := URL(path, editors)
 	if err != nil {
 		return err
 	}
 	return launch(url)
+}
+
+// OpenPage opens a page with the given body in a browser window
+func OpenPage(title, body string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if srv == nil {
+		if err := startServer(); err != nil {
+			return err
+		}
+	}
+	buf := make([]byte, tokenBytes)
+	if _, err := rand.Read(buf); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(buf)
+	tokens[token] = entry{doc: page(title, body)}
+	return launch(baseURL + "/v/" + token)
 }
 
 // URL registers path with the local server (starting it if needed) and
@@ -156,6 +212,9 @@ func startServer() error {
 	mux.HandleFunc("/v/", handlePage)
 	mux.HandleFunc("/raw/", handleRaw)
 	mux.HandleFunc("/edit/", handleEdit)
+	mux.HandleFunc("/default-edit/", handleDefaultEdit)
+	mux.HandleFunc("/nav/", handleNav)
+	mux.HandleFunc("/select/", handleSelect)
 	mux.HandleFunc("/hex/", handleHex)
 	srv = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderLimit}
 	baseURL = "http://" + ln.Addr().String()
@@ -182,6 +241,9 @@ func handleRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := e.path
+	if detectKind(path) == kindImage && r.URL.Query().Get("orig") != "1" {
+		path = thumbs.Lookup(path)
+	}
 	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(path))); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
@@ -209,10 +271,59 @@ func handleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func handleDefaultEdit(w http.ResponseWriter, r *http.Request) {
+	e, _, ok := lookup(r, "/default-edit/")
+	mu.Lock()
+	fn := editHandler
+	mu.Unlock()
+	if !ok || r.Method != http.MethodPost || fn == nil {
+		http.NotFound(w, r)
+		return
+	}
+	fn(e.path)
+}
+
+func handleNav(w http.ResponseWriter, r *http.Request) {
+	_, _, ok := lookup(r, "/nav/")
+	mu.Lock()
+	fn := navHandler
+	mu.Unlock()
+	delta, err := strconv.Atoi(r.URL.Query().Get("d"))
+	if !ok || r.Method != http.MethodPost || fn == nil || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	url, err := fn(delta)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	_, _ = w.Write([]byte(url))
+}
+
+func handleSelect(w http.ResponseWriter, r *http.Request) {
+	_, _, ok := lookup(r, "/select/")
+	mu.Lock()
+	fn := selectHandler
+	mu.Unlock()
+	if !ok || r.Method != http.MethodPost || fn == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if fn(r.URL.Query().Get("toggle") == "1") {
+		_, _ = w.Write([]byte("1"))
+	}
+}
+
 func handlePage(w http.ResponseWriter, r *http.Request) {
 	e, token, ok := lookup(r, "/v/")
 	if !ok {
 		http.NotFound(w, r)
+		return
+	}
+	if e.doc != "" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(e.doc))
 		return
 	}
 	body, err := RenderPage(e.path, token, e.editors)
@@ -234,12 +345,22 @@ func RenderPage(path, token string, editors []Choice) (string, error) {
 	return page(filepath.Base(path), body+editorUI(token, editors)), nil
 }
 
+// imageBody shows the image from its thumbnail if there is one. The original is used when zooming in.
+func imageBody(path, rawURL string) string {
+	src := html.EscapeString(rawURL)
+	extra := ""
+	if thumbs.Lookup(path) != path {
+		extra = ` data-thumb="` + src + `" data-full="` + src + `?orig=1"`
+	}
+	return centered(`<img class="img" src="` + src + `"` + extra +
+		` alt="` + html.EscapeString(filepath.Base(path)) + `">`)
+}
+
 func renderBody(path, rawURL string) (string, error) {
 	name := filepath.Base(path)
 	k := detectKind(path)
 	if k == kindImage {
-		return centered(`<img class="img" src="` + html.EscapeString(rawURL) +
-			`" alt="` + html.EscapeString(name) + `">`), nil
+		return imageBody(path, rawURL), nil
 	}
 
 	if k == kindPDF {
@@ -309,7 +430,10 @@ func renderBody(path, rawURL string) (string, error) {
 	case kindImage, kindText, kindPDF:
 	}
 
-	return highlight(name, string(data)), nil
+	nameJSON, _ := json.Marshal(name)
+	return `<div id="src">` + highlight(name, string(data)) + `</div><div id="outline" hidden></div>` +
+		`<script>const outlineName = ` + strings.ReplaceAll(string(nameJSON), "<", `\u003c`) + `;</script>` +
+		outlineScript, nil
 }
 
 func highlight(name, src string) string {
@@ -394,6 +518,12 @@ body.has-map main{padding-right:130px}
 #search{position:fixed;bottom:0;left:0;right:0;padding:8px;background:#161b22;border-top:1px solid #30363d}
 #search input{width:100%;box-sizing:border-box;padding:6px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:4px}
 .err{color:#f85149}
+#outline{font:14px/1.6 monospace;max-width:900px}
+#outline .hint,#outline .none{color:#8b949e;margin-bottom:8px;font-family:sans-serif;font-size:13px}
+#outline .it{padding:1px 8px;border-radius:4px;cursor:pointer;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#outline .it.sel{background:#1f6feb44;outline:1px solid #58a6ff}
+#outline .kind{display:inline-block;width:3.2em;font-size:11px;color:#8b949e}
+#outline .kind.class{color:#d2a8ff}#outline .kind.func{color:#7ee787}
 #hex{margin:0;font:13px/1.45 monospace;white-space:pre}
 #hex .off,.hexinfo{color:#6e7681}
 #hex .b0{color:#6e7681}
@@ -407,7 +537,7 @@ body.has-map main{padding-right:130px}
 // editorUI renders the editor picker and the E / F4 handler
 func editorUI(token string, editors []Choice) string {
 	if len(editors) == 0 {
-		return ""
+		return defaultEditScript(token)
 	}
 	names := make([]string, len(editors))
 	for i, e := range editors {
@@ -422,6 +552,7 @@ func editorUI(token string, editors []Choice) string {
   const launch = i => {
     fetch('/edit/` + token + `?i=' + i, {method: 'POST'}).then(r => {
       if (!r.ok) r.text().then(t => alert(t));
+      else window.close();
     });
     dlg.hidden = true;
   };
@@ -455,6 +586,42 @@ func editorUI(token string, editors []Choice) string {
     else { dlg.hidden = false; select(0); }
   }, true);
 })();
+</script>` + defaultEditScript(token)
+}
+
+// defaultEditScript opens the file with the default editor of the app on e, and closes the window
+func defaultEditScript(token string) string {
+	return `<script>
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.key !== 'e' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.getElementById('editors') && !document.getElementById('editors').hidden) return;
+  e.preventDefault();
+  fetch('/default-edit/` + token + `', {method: 'POST'}).then(r => {
+    if (r.ok) window.close();
+    else r.text().then(t => alert(t));
+  });
+});
+const badge = document.createElement('span');
+badge.style.cssText = 'margin-left:16px;padding:1px 8px;border-radius:10px;font-size:12px';
+badge.hidden = true;
+document.querySelector('header').firstChild.after(badge);
+const sync = toggle => fetch('/select/` + token + `?toggle=' + toggle, {method: 'POST'}).then(r => r.ok ? r.text() : null).then(t => {
+  if (t === null) return;
+  badge.hidden = false;
+  badge.textContent = t === '1' ? 'selected' : 'not selected';
+  badge.style.background = t === '1' ? '#238636' : '#21262d';
+  badge.style.color = t === '1' ? '#fff' : '#8b949e';
+});
+sync(0);
+addEventListener('focus', () => sync(0));
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const d = {ArrowUp: -1, ArrowDown: 1}[e.key];
+  if (d === undefined && e.key !== ' ') return;
+  e.preventDefault();
+  if (d === undefined) { sync(1); return; }
+  fetch('/nav/` + token + `?d=' + d, {method: 'POST'}).then(r => r.ok ? r.text() : null).then(u => { if (u) location.replace(u); });
+});
 </script>`
 }
 
@@ -535,6 +702,34 @@ const closeScript = `<div id="search" hidden><input placeholder="Search (Enter: 
     el.style.maxWidth = 'none';
     el.style.maxHeight = 'none';
     el.style.zoom = Math.min(20, Math.max(0.05, (parseFloat(el.style.zoom) || 1) * factor));
+    upgrade(el);
+  };
+  // A thumbnail is replaced by the original image when it would have to be enlarged, and back when it is not
+  // needed anymore. The zoom is adjusted so that the size on the screen stays the same.
+  const upgrade = el => {
+    if (!el.dataset || !el.dataset.full) return;
+    const zoom = parseFloat(el.style.zoom) || 1;
+    if (el.dataset.mode !== 'full') {
+      if (zoom <= 1 || el.dataset.loading) return;
+      el.dataset.loading = '1';
+      const probe = new Image();
+      probe.onload = () => {
+        delete el.dataset.loading;
+        const z = parseFloat(el.style.zoom) || 1;
+        if (z <= 1 || !probe.naturalWidth) return;
+        const ratio = el.naturalWidth / probe.naturalWidth;
+        el.dataset.ratio = ratio;
+        el.dataset.mode = 'full';
+        el.style.zoom = z * ratio;
+        el.src = el.dataset.full;
+      };
+      probe.onerror = () => { delete el.dataset.loading; };
+      probe.src = el.dataset.full;
+    } else if (zoom <= +el.dataset.ratio) {
+      el.dataset.mode = 'thumb';
+      el.style.zoom = zoom / +el.dataset.ratio;
+      el.src = el.dataset.thumb;
+    }
   };
   const SCROLL = 80;
   const scrollKeys = {
@@ -551,6 +746,7 @@ const closeScript = `<div id="search" hidden><input placeholder="Search (Enter: 
     const r = el.getBoundingClientRect();
     const aw = innerWidth - 40, ah = innerHeight - document.querySelector('header').offsetHeight - 40;
     if (r.width > 0 && r.height > 0) el.style.zoom = Math.min(aw / r.width, ah / r.height);
+    upgrade(el);
   };
   addEventListener('keydown', e => {
     if (e.target === input) {
@@ -661,3 +857,136 @@ func launch(url string) error {
 	go func() { _ = cmd.Wait() }()
 	return nil
 }
+
+// outlineScript lists classes, methods and functions of source code with simple per-language patterns.
+// Tab switches between the code and the outline, and choosing an item jumps to it in the code.
+const outlineScript = `<script>
+(() => {
+  const NAME = '(\\w+)';
+  const MODS = '(?:(?:public|private|protected|internal|static|final|abstract|virtual|override|async|inline|extern|synchronized|unsafe|const|constexpr|open|sealed|data|partial|export|default|pub(?:\\([^)]*\\))?)\\s+)*';
+  const classRe = new RegExp('^\\s*' + MODS + '(class|interface|enum|record|struct|object|trait|protocol|extension|namespace|union|module)\\s+' + NAME);
+  const cLike = new RegExp('^\\s*' + MODS + '[\\w:<>\\[\\],*&.?]+\\s+[*&]*(\\w+(?:::~?\\w+)?)\\s*\\([^;]*$');
+  const notFunc = /^(return|new|else|if|while|for|switch|throw|delete|case|using|catch|do|sizeof|typeof|await|yield|goto)$/;
+  const arrow = /^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*(?::[^=]+)?=>/;
+  const jsMethod = /^\s+(?:(?:public|private|protected|static|async|readonly|get|set|override)\s+)*(\w+)\s*\([^)]*\)\s*(?::\s*[^={]+)?\{\s*$/;
+  const langs = {
+    go: [[/^func\s+(?:\(\s*\w*\s*\*?(\w+)[^)]*\)\s*)?(\w+)/, 'func', m => m[1] ? m[1] + '.' + m[2] : m[2]],
+         [/^type\s+(\w+)\s+(?:struct|interface)/, 'class']],
+    py: [[/^\s*class\s+(\w+)/, 'class'], [/^\s*(?:async\s+)?def\s+(\w+)/, 'func']],
+    js: [[/^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)/, 'class'],
+         [/^\s*(?:export\s+)?(?:interface|enum|type|namespace)\s+(\w+)/, 'class'],
+         [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\*?\s*(\w+)/, 'func'],
+         [arrow, 'func'], [jsMethod, 'func', m => notFunc.test(m[1]) ? null : m[1]]],
+    java: [[classRe, 'class', m => m[2]],
+           [/^\s*(?:[\w]+\s+)*(?:fun|func|def)\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)/, 'func'],
+           [cLike, 'func', m => notFunc.test(m[1]) ? null : m[1]]],
+    rs: [[/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)/, 'func'],
+         [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|mod|union)\s+(\w+)/, 'class'],
+         [/^\s*(?:unsafe\s+)?impl\b([^{]*)/, 'class', m => 'impl' + m[1].replace(/\s+where\b.*/, '').trimEnd()]],
+    rb: [[/^\s*(?:class|module)\s+([\w:]+)/, 'class'], [/^\s*def\s+(?:self\.)?([\w?!=]+)/, 'func']],
+    php: [[/^\s*(?:abstract\s+|final\s+)?(?:class|interface|trait|enum)\s+(\w+)/, 'class'],
+          [/^\s*(?:(?:public|private|protected|static|abstract|final)\s+)*function\s+&?(\w+)/, 'func']],
+    lua: [[/^\s*(?:local\s+)?function\s+([\w.:]+)/, 'func']],
+    sh: [[/^\s*function\s+(\w[\w-]*)/, 'func'], [/^\s*(\w[\w-]*)\s*\(\)\s*\{?/, 'func']],
+    pl: [[/^\s*package\s+([\w:]+)/, 'class'], [/^\s*sub\s+(\w+)/, 'func']],
+    ex: [[/^\s*defmodule\s+([\w.]+)/, 'class'], [/^\s*defp?\s+(\w+[?!]?)/, 'func']],
+  };
+  const exts = {
+    go: 'go', py: 'py', pyi: 'py', js: 'js', jsx: 'js', mjs: 'js', cjs: 'js', ts: 'js', tsx: 'js', mts: 'js', cts: 'js',
+    java: 'java', cs: 'java', kt: 'java', kts: 'java', scala: 'java', swift: 'java', c: 'java', h: 'java', cc: 'java',
+    cpp: 'java', cxx: 'java', hpp: 'java', hh: 'java', m: 'java', mm: 'java', dart: 'java', groovy: 'java', zig: 'java',
+    rs: 'rs', rb: 'rb', php: 'php', lua: 'lua', sh: 'sh', bash: 'sh', zsh: 'sh', pl: 'pl', pm: 'pl', ex: 'ex', exs: 'ex',
+  };
+  const rules = langs[exts[outlineName.split('.').pop().toLowerCase()]];
+  const src = document.getElementById('src'), box = document.getElementById('outline');
+  if (!rules || !src) return;
+  const codeLines = () => src.querySelectorAll('pre > code > span');
+
+  const lines = [...codeLines()].map(l => l.lastElementChild.textContent.replace(/\n$/, ''));
+  const items = [];
+  const stack = [];
+  lines.forEach((text, i) => {
+    const t = text.trim();
+    if (!t || /^(\/\/|\/\*|\*|#|--)/.test(t) && !/^#\[/.test(t)) return;
+    for (const [re, kind, fmt] of rules) {
+      const m = re.exec(text);
+      if (!m) continue;
+      const name = fmt ? fmt(m) : m[1];
+      if (!name) continue;
+      const indent = text.length - text.trimStart().length;
+      while (stack.length && stack[stack.length - 1] >= indent) stack.pop();
+      items.push({line: i, kind, name, level: stack.length});
+      stack.push(indent);
+      break;
+    }
+  });
+
+  let cur = 0;
+  const rows = [];
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = 'Outline: Up/Down or j/k to choose, Enter or click to jump, Tab to go back to the code';
+  box.append(hint);
+  if (!items.length) {
+    const none = document.createElement('div');
+    none.className = 'none';
+    none.textContent = 'No classes, methods or functions found';
+    box.append(none);
+  }
+  items.forEach((it, i) => {
+    const row = document.createElement('div');
+    row.className = 'it';
+    row.style.paddingLeft = (8 + it.level * 20) + 'px';
+    const kind = document.createElement('span');
+    kind.className = 'kind ' + it.kind;
+    kind.textContent = it.kind;
+    row.append(kind, it.name);
+    row.addEventListener('click', () => jump(i));
+    rows.push(row);
+    box.append(row);
+  });
+
+  const open = () => !box.hidden;
+  const select = i => {
+    if (!rows.length) return;
+    rows[cur].classList.remove('sel');
+    cur = Math.max(0, Math.min(rows.length - 1, i));
+    rows[cur].classList.add('sel');
+    rows[cur].scrollIntoView({block: 'nearest'});
+  };
+  const show = outline => {
+    box.hidden = !outline;
+    src.hidden = outline;
+    dispatchEvent(new Event('viewchange'));
+  };
+  const jump = i => {
+    show(false);
+    const el = codeLines()[items[i].line];
+    if (!el) return;
+    el.scrollIntoView({block: 'center'});
+    el.style.background = '#bb800966';
+    setTimeout(() => { el.style.background = ''; }, 1500);
+  };
+
+  addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (open()) show(false);
+      else { show(true); select(cur); }
+      return;
+    }
+    if (!open()) return;
+    const move = {ArrowUp: -1, k: -1, ArrowDown: 1, j: 1, PageUp: -10, PageDown: 10}[e.key];
+    if (move !== undefined) select(cur + move);
+    else if (e.key === 'Home') select(0);
+    else if (e.key === 'End') select(rows.length - 1);
+    else if (e.key === 'Enter') { if (items.length) jump(cur); }
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  });
+  select(0);
+})();
+</script>`

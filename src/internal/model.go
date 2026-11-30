@@ -95,6 +95,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Cannot do it like processbar messages
 	case spinnerTickMsg:
 		m.spinnerTicking = false
+	case PropertiesReadyMsg:
+		// A column property is ready. The view is rendered again after every update.
 	case remote.UpdatedMsg:
 		m.fileModel.UpdateFilePanelsIfNeeded(true)
 		m.fileMetaData.SetBlank()
@@ -229,6 +231,9 @@ func (m *model) getSelectionUsageCmd() tea.Cmd {
 }
 
 // Adjust window size based on msg information
+// PropertiesReadyMsg is sent when a property shown in a file panel column was computed
+type PropertiesReadyMsg struct{}
+
 func (m *model) handleWindowResize(msg tea.WindowSizeMsg) tea.Cmd {
 	m.fullHeight = msg.Height
 	m.fullWidth = msg.Width
@@ -241,15 +246,15 @@ func (m *model) setHeightValues() {
 	if !m.toggleFooter {
 		m.footerHeight = 0
 	} else if m.fullHeight < common.HeightBreakA {
-		m.footerHeight = 7
-	} else if m.fullHeight < common.HeightBreakB {
 		m.footerHeight = 8
-	} else if m.fullHeight < common.HeightBreakC {
+	} else if m.fullHeight < common.HeightBreakB {
 		m.footerHeight = 9
-	} else if m.fullHeight < common.HeightBreakD {
+	} else if m.fullHeight < common.HeightBreakC {
 		m.footerHeight = 10
-	} else {
+	} else if m.fullHeight < common.HeightBreakD {
 		m.footerHeight = 11
+	} else {
+		m.footerHeight = 12
 	}
 	// TODO : Make it grow even more for bigger screen sizes.
 	// TODO : Calculate the value , instead of manually hard coding it.
@@ -612,6 +617,8 @@ func (m *model) syncPanelsToCurrentDir() tea.Cmd {
 			slog.Error("error while syncing panel directory", "panel", i, "error", err)
 		}
 	}
+	// Panels that were already in this directory are reloaded too
+	m.fileModel.UpdateFilePanelsIfNeeded(true)
 	return m.fileModel.GetFilePreviewCmd(false)
 }
 

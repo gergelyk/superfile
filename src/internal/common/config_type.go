@@ -191,12 +191,17 @@ type HotkeysType struct {
 	OpenCurrentDirectoryWithEditor []string `toml:"open_current_directory_with_editor"`
 	ViewFile                       []string `toml:"view_file"`
 	OpenWithEditor                 []string `toml:"open_with_editor"`
+	ChooseColumnProperty           []string `toml:"choose_column_property"`
+	GenerateProducts               []string `toml:"generate_products"`
+	GenerateThumbnails             []string `toml:"generate_thumbnails"`
+	VerifyFile                     []string `toml:"verify_file"`
 
 	PinnedDirectory []string `toml:"pinned_directory"  comment:"other"`
 	ToggleDotFile   []string `toml:"toggle_dot_file"`
 	CreateSymlink   []string `toml:"create_symlink"`
 	ToggleSuffixes  []string `toml:"toggle_suffixes"`
 	OpenHelpMenu    []string `toml:"open_help_menu"`
+	OpenKeyboardMap []string `toml:"open_keyboard_map"`
 	OpenCommandLine []string `toml:"open_command_line"`
 	OpenSPFPrompt   []string `toml:"open_spf_prompt"`
 	OpenZoxide      []string `toml:"open_zoxide"`

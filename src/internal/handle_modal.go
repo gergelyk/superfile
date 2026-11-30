@@ -22,6 +22,7 @@ func (m *model) cancelTypingModal() {
 	m.typingModal.textInput.Blur()
 	m.typingModal.open = false
 	m.typingModal.zipSources = nil
+	m.typingModal.md5Sources = nil
 	m.typingModal.pinLocation = ""
 	m.typingModal.nameSelected = false
 	m.typingModal.topDirFocused = false

@@ -190,6 +190,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		remote.Invalidate()
 		m.fileModel.UpdateFilePanelsIfNeeded(true)
 		m.fileMetaData.SetBlank()
+	case slices.Contains(common.Hotkeys.OpenKeyboardMap, msg):
+		return openKeyboardMap()
 	case slices.Contains(common.Hotkeys.OpenRemote, msg):
 		return m.openRemoteModal(remote.Host{}, "")
 	case slices.Contains(common.Hotkeys.OpenZoxide, msg):
@@ -209,6 +211,18 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 
 	case slices.Contains(common.Hotkeys.OpenWithEditor, msg):
 		return m.openWithEditor()
+
+	case slices.Contains(common.Hotkeys.ChooseColumnProperty, msg):
+		m.openPropertyPicker()
+
+	case slices.Contains(common.Hotkeys.GenerateProducts, msg):
+		m.openProductPicker()
+
+	case slices.Contains(common.Hotkeys.GenerateThumbnails, msg):
+		return m.generateThumbnails()
+
+	case slices.Contains(common.Hotkeys.VerifyFile, msg):
+		return m.verifyFocused()
 
 	case slices.Contains(common.Hotkeys.ViewFile, msg):
 		return m.viewFile()
@@ -407,6 +421,9 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 		if m.typingModal.zipSources != nil {
 			return m.confirmZipName()
 		}
+		if m.typingModal.md5Sources != nil {
+			return m.confirmMD5Name()
+		}
 		return m.getCreateCmd()
 	}
 	return nil
@@ -530,7 +547,8 @@ func (m *model) sortOptionsKey(msg string) {
 // Handles key inputs inside the editor picker
 func (m *model) editorPickerKey(msg string) tea.Cmd {
 	switch {
-	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg):
+	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg),
+		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg):
 		m.editorPicker.Close()
 	case slices.Contains(common.Hotkeys.Confirm, msg), isSpaceKey(msg):
 		return m.confirmEditorPicker()
@@ -538,6 +556,10 @@ func (m *model) editorPickerKey(msg string) tea.Cmd {
 		m.editorPicker.ListUp()
 	case slices.Contains(common.Hotkeys.ListDown, msg):
 		m.editorPicker.ListDown()
+	case slices.Contains(common.Hotkeys.PageUp, msg):
+		m.editorPicker.PageUp()
+	case slices.Contains(common.Hotkeys.PageDown, msg):
+		m.editorPicker.PageDown()
 	default:
 		if n, err := strconv.Atoi(msg); err == nil && m.editorPicker.SelectNumber(n) {
 			return m.confirmEditorPicker()

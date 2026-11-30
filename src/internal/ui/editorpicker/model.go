@@ -19,7 +19,9 @@ type Model struct {
 	Width  int
 	Height int
 	// Previews optionally holds, for every item, lines shown below the list while it is under the cursor
-	Previews    [][]string
+	Previews [][]string
+	// ZeroBased numbers the items from 0 instead of 1
+	ZeroBased   bool
 	previewRows int
 }
 
@@ -48,6 +50,7 @@ func (m *Model) Open(title string, items []string) {
 	m.Cursor = 0
 	m.Previews = nil
 	m.previewRows = 0
+	m.ZeroBased = false
 	m.Width = minWidth
 	for _, it := range items {
 		m.Width = max(m.Width, len([]rune(it))+common.BorderPadding+common.InnerPadding+4) //nolint:mnd // number prefix
@@ -74,12 +77,33 @@ func (m *Model) ListDown() {
 	}
 }
 
-// SelectNumber moves the cursor to the 1-based position n. It reports whether n is valid.
+// pageStep is the number of items the cursor moves on page up and page down
+const pageStep = 5
+
+// PageUp moves the cursor up by a page, without wrapping
+func (m *Model) PageUp() { m.Cursor = max(m.Cursor-pageStep, 0) }
+
+// PageDown moves the cursor down by a page, without wrapping
+func (m *Model) PageDown() { m.Cursor = min(m.Cursor+pageStep, len(m.Items)-1) }
+
+// number returns the number shown for the item
+func (m *Model) number(idx int) int {
+	if m.ZeroBased {
+		return idx
+	}
+	return idx + 1
+}
+
+// SelectNumber moves the cursor to the item with the number n. It reports whether n is valid.
 func (m *Model) SelectNumber(n int) bool {
-	if n < 1 || n > len(m.Items) {
+	idx := n - 1
+	if m.ZeroBased {
+		idx = n
+	}
+	if idx < 0 || idx >= len(m.Items) {
 		return false
 	}
-	m.Cursor = n - 1
+	m.Cursor = idx
 	return true
 }
 
@@ -91,7 +115,7 @@ func (m *Model) Render() string {
 		if i == m.Cursor {
 			cursor = common.FilePanelCursorStyle.Render(icon.Cursor)
 		}
-		sb.WriteString(cursor + common.ModalStyle.Render(fmt.Sprintf(" %d. %s", i+1, it)) + "\n")
+		sb.WriteString(cursor + common.ModalStyle.Render(fmt.Sprintf(" %d. %s", m.number(i), it)) + "\n")
 	}
 	if m.previewRows > 0 && m.Cursor < len(m.Previews) {
 		sb.WriteString("\n")
