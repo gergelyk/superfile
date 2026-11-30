@@ -6,7 +6,6 @@ import (
 	"unicode"
 
 	"github.com/yorukot/superfile/src/internal/common"
-	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
 const fallbackShortcutKeys = "123456789abcdefghijklmnopqrstuvwxyz"
@@ -21,11 +20,11 @@ func SidebarKeys() []string {
 	} {
 		keys = append(keys, list...)
 	}
-	return keys
+	return append(keys, "ctrl+o")
 }
 
 func isBookmark(d directory) bool {
-	return d.Section == utils.SidebarSectionPinned || d.Section == utils.SidebarSectionRemote
+	return isPinnedSection(d.Section)
 }
 
 // assignShortcuts gives every bookmark a key: the first letter (or digit) of its name that is still

@@ -28,6 +28,7 @@ const (
 	SidebarSectionPinned = "pinned"
 	SidebarSectionRemote = "remote"
 	SidebarSectionDisks  = "disks"
+	SidebarSectionDocker = "docker"
 
 	TabWidth = 4 // Standard tab expansion width
 )

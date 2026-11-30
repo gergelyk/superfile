@@ -24,6 +24,11 @@ type Model struct {
 	IsFocused   bool
 	Location    string
 
+	// BookmarkName is the name of the bookmark the panel was opened from, while the panel stays inside
+	// BookmarkLocation
+	BookmarkName     string
+	BookmarkLocation string
+
 	// Free space of the filesystem of Location, refreshed periodically while rendering
 	freeSpaceText     string
 	freeSpaceLocation string

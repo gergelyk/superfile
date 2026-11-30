@@ -236,6 +236,12 @@ func keyFileSigners() []ssh.Signer {
 }
 
 func client(h Host) (backend, error) {
+	// Containers need no password, so they are connected when they are needed
+	if h.IsDocker() {
+		if err := ConnectDocker(h); err != nil {
+			return nil, err
+		}
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	s := sessions[h]
@@ -277,6 +283,12 @@ func CloseAll() {
 func wrapErr(h Host, err error) error {
 	if err == nil {
 		return nil
+	}
+	if h.IsDocker() {
+		if errors.Is(err, ErrNotConnected) {
+			Disconnect(h)
+		}
+		return err
 	}
 	if h.IsWebDAV() {
 		if davStatus(err) != 0 {

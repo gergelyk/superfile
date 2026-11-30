@@ -115,9 +115,9 @@ type ConfigType struct {
 	FilePreviewWidth        int      `toml:"file_preview_width"         comment:"\nFile preview width allow '0' (this mean same as file panel),'x' x must be less than 10 and greater than 1 (This means that the width of the file preview will be one xth of the total width.)"`
 	EnableFilePreviewBorder bool     `toml:"enable_file_preview_border" comment:"\nEnable border around the file preview panel (default: true)"`
 	CodePreviewer           string   `toml:"code_previewer"             comment:"\nWhether to use the builtin syntax highlighting with chroma or use bat. Values: \"\" for builtin chroma, \"bat\" for bat"`
-	SidebarWidth            int      `toml:"sidebar_width"              comment:"\nThe length of the sidebar(excluding borders). If you don't find to display the sidebar, you can input 0 directly. If you want to display the value, please place it in the range of 5-20."`
-	AutoHideSidebar         bool     `toml:"auto_hide_sidebar"          comment:"\nHide the sidebar while it is not focused (default: false)"`
-	SidebarSections         []string `toml:"sidebar_sections"           comment:"\nOrder of sidebar sections (valid values: \"home\", \"pinned\", \"remote\", \"disks\").\nOnly sections included in this list will be displayed."`
+	SidebarWidth            int      `toml:"sidebar_width"              comment:"\nBookmarks are shown in a dialog of fixed width. Input 0 to disable bookmarks, otherwise any value in the range of 5-20 enables them."`
+	AutoHideSidebar         bool     `toml:"auto_hide_sidebar"          comment:"\nNot used. Bookmarks are shown in a dialog only while they are focused."`
+	SidebarSections         []string `toml:"sidebar_sections"           comment:"\nOrder of sidebar sections (valid values: \"home\", \"pinned\", \"remote\", \"docker\", \"disks\").\nOnly sections included in this list will be displayed."`
 
 	BorderTop         string `toml:"border_top"          comment:"\nBorder style"`
 	BorderBottom      string `toml:"border_bottom"`
@@ -189,11 +189,13 @@ type HotkeysType struct {
 
 	OpenFileWithEditor             []string `toml:"open_file_with_editor"              comment:"editor"`
 	OpenCurrentDirectoryWithEditor []string `toml:"open_current_directory_with_editor"`
+	ServeHTML                      []string `toml:"serve_html"`
 	ViewFile                       []string `toml:"view_file"`
 	OpenWithEditor                 []string `toml:"open_with_editor"`
 	ChooseColumnProperty           []string `toml:"choose_column_property"`
 	GenerateProducts               []string `toml:"generate_products"`
 	GenerateThumbnails             []string `toml:"generate_thumbnails"`
+	OpenDocker                     []string `toml:"open_docker"`
 	VerifyFile                     []string `toml:"verify_file"`
 
 	PinnedDirectory []string `toml:"pinned_directory"  comment:"other"`

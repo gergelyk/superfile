@@ -21,6 +21,11 @@ var remoteDividerDir = directory{ //nolint: gochecknoglobals // This is more lik
 	Location: "Remote+-*/=?",
 }
 
+var dockerDividerDir = directory{ //nolint: gochecknoglobals // This is more like a const.
+	Name:     "",
+	Location: "Docker+-*/=?",
+}
+
 var diskDividerDir = directory{ //nolint: gochecknoglobals // This is more like a const.
 	Name:     "",
 	Location: "Disks+-*/=?",
@@ -50,10 +55,13 @@ const (
 )
 
 const (
-	sidebarTitle      = "Bookmarks"
-	sidebarReturnHint = "Tab -> return"
+	sidebarTitle       = "Bookmarks"
+	sidebarReturnHint  = "Esc -> close"
+	sidebarUnmountHint = "ctrl+d -> unmount"
+	sidebarRenameHint  = "ctrl+e -> rename"
 
 	// Total widths needed to show the title and the hint in the border without truncating them
-	minTitleSidebarWidth      = 16
-	minReturnHintSidebarWidth = 18
+	minTitleSidebarWidth       = 16
+	minReturnHintSidebarWidth  = 18
+	minUnmountHintSidebarWidth = 44
 )

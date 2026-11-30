@@ -164,6 +164,7 @@ func spfAppAction(_ context.Context, c *cli.Command) error {
 	p := tea.NewProgram(internal.InitialModel(firstPanelPaths, previewOpen, firstUse))
 	remote.SetCacheTTL(time.Duration(common.Config.RemoteCacheSeconds) * time.Second)
 	viewer.SetEditHandler(func(path string) { p.Send(internal.NewViewerEditMsg(path)) })
+	viewer.SetActionHandler(func(action string) { p.Send(internal.NewViewerActionMsg(action)) })
 	viewer.SetNavHandler(func(delta int) (string, error) {
 		msg, reply := internal.NewViewerNavMsg(delta)
 		p.Send(msg)

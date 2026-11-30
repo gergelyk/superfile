@@ -96,7 +96,7 @@ func TestPropertyValue(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("hello"), 0o600))
 	info, err := os.Lstat(path)
 	require.NoError(t, err)
-	assert.Equal(t, "5 B", PropertyValue(path, info, keySize))
+	assert.Equal(t, "5    B  ", PropertyValue(path, info, keySize))
 	assert.Equal(t, "rw------- / 600", PropertyValue(path, info, keyPermissions))
 
 	ready := make(chan struct{}, 1)

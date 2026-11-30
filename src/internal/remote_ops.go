@@ -42,7 +42,8 @@ func (m *model) rejectRemote(title string) bool {
 }
 
 // openRemoteModal shows the connection dialog
-func (m *model) openRemoteModal(host remote.Host, target string) tea.Cmd {
+func (m *model) openRemoteModal(host remote.Host, target, bookmark string) tea.Cmd {
+	m.pendingBookmark, m.pendingBookmarkHost = bookmark, host
 	m.remoteModal.Open(host, target)
 	return textinput.Blink
 }
@@ -62,6 +63,12 @@ func (m *model) handleRemoteResult(msg remotemodal.ResultMsg) tea.Cmd {
 			m.showNotify("Cannot open "+host.String(), navErr.Error(), notify.NoAction)
 		}
 	}
+	// The dialog allows changing the server, user and port, then it is not the bookmark any more
+	if m.pendingBookmark != "" && m.pendingBookmarkHost == host {
+		panel := m.getFocusedFilePanel()
+		panel.BookmarkName, panel.BookmarkLocation = m.pendingBookmark, target
+	}
+	m.pendingBookmark = ""
 	return cmd
 }
 

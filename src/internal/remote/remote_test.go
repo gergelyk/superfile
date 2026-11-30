@@ -259,6 +259,11 @@ func TestWebDAVFilesystemAndTransfers(t *testing.T) {
 	require.NoError(t, MkdirAll(h.Path("/a/b")))
 	require.NoError(t, CreateFile(h.Path("/a/empty.txt")))
 	require.Error(t, CreateFile(h.Path("/a/empty.txt")))
+	be, err := client(h)
+	require.NoError(t, err)
+	missing, err := be.Stat("/missing")
+	require.Error(t, err)
+	assert.Nil(t, missing, "a failed stat must not return a typed nil")
 	_, err = Stat(h.Path("/missing"))
 	require.ErrorIs(t, err, os.ErrNotExist)
 

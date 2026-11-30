@@ -68,6 +68,12 @@ func SidebarCursorRowBackground() color.Color {
 	return mixColors(SidebarFGColor, SidebarBGColor, cursorRowPercent)
 }
 
+// ModalCursorRowBackground is the background of the row under the cursor in modals
+func ModalCursorRowBackground() color.Color {
+	const cursorRowPercent = 10
+	return mixColors(ModalFGColor, ModalBGColor, cursorRowPercent)
+}
+
 func CursorRowBackground() color.Color {
 	const cursorRowPercent = 10 // share of the foreground that is mixed in
 	return mixColors(FilePanelFGColor, FilePanelBGColor, cursorRowPercent)

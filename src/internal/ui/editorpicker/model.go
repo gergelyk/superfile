@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/yorukot/superfile/src/config/icon"
 	"github.com/yorukot/superfile/src/internal/common"
 )
@@ -23,6 +25,11 @@ type Model struct {
 	// ZeroBased numbers the items from 0 instead of 1
 	ZeroBased   bool
 	previewRows int
+	// Labels are the keys that select the items, instead of numbers. An empty label means no key.
+	Labels []string
+	// Details are shown dimmed in a second column. The cursor row is highlighted instead of marked.
+	Details   []string
+	Highlight bool
 }
 
 // maxPreviewRows limits how many preview lines are shown at once
@@ -51,11 +58,86 @@ func (m *Model) Open(title string, items []string) {
 	m.Previews = nil
 	m.previewRows = 0
 	m.ZeroBased = false
+	m.Labels = nil
+	m.Details = nil
+	m.Highlight = false
 	m.Width = minWidth
 	for _, it := range items {
 		m.Width = max(m.Width, len([]rune(it))+common.BorderPadding+common.InnerPadding+4) //nolint:mnd // number prefix
 	}
 	m.Height = len(items) + 2 //nolint:mnd // title and spacer
+}
+
+// SetColumns makes the items selectable with the labels, adds the dimmed details column
+// and highlights the row under the cursor
+func (m *Model) SetColumns(labels, details []string) {
+	m.Labels, m.Details, m.Highlight = labels, details, true
+	m.Width = max(minWidth, m.rowWidth()+common.BorderPadding+common.InnerPadding)
+}
+
+// SelectLabel moves the cursor to the item with the label. It reports whether there is such an item.
+func (m *Model) SelectLabel(label string) bool {
+	if label == "" {
+		return false
+	}
+	for i, l := range m.Labels {
+		if l == label && i < len(m.Items) {
+			m.Cursor = i
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Model) nameWidth() int {
+	w := 0
+	for _, it := range m.Items {
+		w = max(w, ansi.StringWidth(it))
+	}
+	return w
+}
+
+func (m *Model) detailWidth() int {
+	w := 0
+	for _, d := range m.Details {
+		w = max(w, ansi.StringWidth(d))
+	}
+	return w
+}
+
+// rowWidth is the width of the text of a row of the highlighted list
+func (m *Model) rowWidth() int {
+	const labelWidth, gaps = 4, 4 // " a. " and spaces around the details
+	return labelWidth + m.nameWidth() + gaps + m.detailWidth()
+}
+
+// renderHighlighted renders the list with the label, the name and the dimmed detail of every item
+func (m *Model) renderHighlighted(sb *strings.Builder) {
+	contentWidth := max(m.Width-common.BorderPadding, 1)
+	nameWidth := m.nameWidth()
+	for i, it := range m.Items {
+		base := common.ModalStyle
+		if i == m.Cursor {
+			if bg := common.ModalCursorRowBackground(); bg != nil {
+				base = base.Background(bg)
+			}
+		}
+		dim := base.Faint(true)
+		if c := common.DimmedColor(common.ModalFGColor, common.ModalBGColor); c != nil {
+			dim = base.Foreground(c)
+		}
+		label := ""
+		if i < len(m.Labels) && m.Labels[i] != "" {
+			label = m.Labels[i] + "."
+		}
+		head := fmt.Sprintf(" %-2s %s%s", label, it, strings.Repeat(" ", nameWidth-ansi.StringWidth(it)))
+		detail := ""
+		if i < len(m.Details) {
+			detail = "  " + m.Details[i]
+		}
+		pad := max(contentWidth-ansi.StringWidth(head)-ansi.StringWidth(detail), 0)
+		sb.WriteString(base.Render(head) + dim.Render(detail) + base.Render(strings.Repeat(" ", pad)) + "\n")
+	}
 }
 
 func (m *Model) Close()       { m.open = false }
@@ -110,12 +192,16 @@ func (m *Model) SelectNumber(n int) bool {
 func (m *Model) Render() string {
 	var sb strings.Builder
 	sb.WriteString(common.ModalTitleStyle.Render(" "+m.Title) + "\n\n")
-	for i, it := range m.Items {
-		cursor := " "
-		if i == m.Cursor {
-			cursor = common.FilePanelCursorStyle.Render(icon.Cursor)
+	if m.Highlight {
+		m.renderHighlighted(&sb)
+	} else {
+		for i, it := range m.Items {
+			cursor := " "
+			if i == m.Cursor {
+				cursor = common.FilePanelCursorStyle.Render(icon.Cursor)
+			}
+			sb.WriteString(cursor + common.ModalStyle.Render(fmt.Sprintf(" %d. %s", m.number(i), it)) + "\n")
 		}
-		sb.WriteString(cursor + common.ModalStyle.Render(fmt.Sprintf(" %d. %s", m.number(i), it)) + "\n")
 	}
 	if m.previewRows > 0 && m.Cursor < len(m.Previews) {
 		sb.WriteString("\n")

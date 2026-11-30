@@ -93,6 +93,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			// The process bar has no page scrolling.
 		}
 
+	case m.focusPanel == nonePanelFocus && m.panelNumberKey(msg):
+
 	case slices.Contains(common.Hotkeys.NextFilePanel, msg):
 		switch m.focusPanel {
 		case nonePanelFocus:
@@ -193,7 +195,7 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.OpenKeyboardMap, msg):
 		return openKeyboardMap()
 	case slices.Contains(common.Hotkeys.OpenRemote, msg):
-		return m.openRemoteModal(remote.Host{}, "")
+		return m.openRemoteModal(remote.Host{}, "", "")
 	case slices.Contains(common.Hotkeys.OpenZoxide, msg):
 		return m.zoxideModal.Open()
 
@@ -221,42 +223,26 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.GenerateThumbnails, msg):
 		return m.generateThumbnails()
 
+	case slices.Contains(common.Hotkeys.OpenDocker, msg):
+		m.openDockerPicker()
+
 	case slices.Contains(common.Hotkeys.VerifyFile, msg):
 		return m.verifyFocused()
 
 	case slices.Contains(common.Hotkeys.ViewFile, msg):
 		return m.viewFile()
 
+	case slices.Contains(common.Hotkeys.ServeHTML, msg):
+		return m.serveHTML()
+
 	case slices.Contains(common.Hotkeys.OpenCurrentDirectoryWithEditor, msg):
 		return m.openDirectoryWithEditor()
-
-	case m.focusPanel == nonePanelFocus && isPanelTransferKey(msg):
-		idx, cut := panelTransferTarget(msg)
-		m.askTransferToPanel(idx, cut)
 
 	default:
 		return m.normalAndBrowserModeKey(msg)
 	}
 
 	return nil
-}
-
-const (
-	panelCopyKeys = "1234567890"
-	panelMoveKeys = "!@#$%^&*()" // Shift + number on a US layout
-)
-
-func isPanelTransferKey(msg string) bool {
-	return len(msg) == 1 && strings.Contains(panelCopyKeys, msg) || strings.Contains(panelMoveKeys, msg)
-}
-
-// panelTransferTarget maps a number key to a zero-based panel index.
-// Shifted keys mean move (cut), plain number keys mean copy.
-func panelTransferTarget(msg string) (int, bool) {
-	if i := strings.Index(panelCopyKeys, msg); i >= 0 {
-		return i, false
-	}
-	return strings.Index(panelMoveKeys, msg), true
 }
 
 func (m *model) normalAndBrowserModeKey(msg string) tea.Cmd {
@@ -325,7 +311,11 @@ func (m *model) unfocusedFilePanelKey(msg string) tea.Cmd {
 		m.sidebarModel.PinnedItemRename()
 	}
 	if slices.Contains(common.Hotkeys.DeleteItems, msg) {
-		m.askUnpinSelected()
+		if m.sidebarModel.SelectedDiskLocation() != "" {
+			m.askUnmountSelected()
+		} else {
+			m.askUnpinSelected()
+		}
 	}
 	if slices.Contains(common.Hotkeys.SearchBar, msg) {
 		m.sidebarSearchBarFocus()
@@ -442,6 +432,12 @@ func (m *model) notifyModelOpenKey(msg string) tea.Cmd {
 	if m.notifyModel.GetConfirmAction() == notify.SymlinkAction {
 		return m.symlinkChoiceKey(msg)
 	}
+	if m.notifyModel.GetConfirmAction() == notify.TransferChoiceAction {
+		return m.transferChoiceKey(msg)
+	}
+	if m.notifyModel.GetConfirmAction() == notify.CopyPathAction {
+		return m.copyPathChoiceKey(msg)
+	}
 	isCancel := slices.Contains(common.Hotkeys.CancelTyping, msg) || slices.Contains(common.Hotkeys.QuitKeys(), msg)
 	isConfirm := slices.Contains(common.Hotkeys.ConfirmTyping, msg) || isSpaceKey(msg)
 
@@ -471,7 +467,10 @@ func (m *model) handleNotifyModelCancel(action notify.ConfirmActionType) tea.Cmd
 		m.modelQuitState = notQuitting
 	case notify.UnpinAction:
 		m.pendingUnpin = ""
-	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction:
+	case notify.UnmountAction:
+		m.pendingUnmount = ""
+	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction,
+		notify.TransferChoiceAction, notify.CopyPathAction:
 		// Do nothing
 	default:
 		slog.Error("Unknown type of action", "action", action)
@@ -497,7 +496,9 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 		m.modelQuitState = quitConfirmationReceived
 	case notify.UnpinAction:
 		m.confirmUnpin()
-	case notify.NoAction, notify.SymlinkAction:
+	case notify.UnmountAction:
+		return m.confirmUnmount()
+	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction:
 		// Ignore
 	default:
 		slog.Error("Unknown type of action", "action", action)
@@ -548,7 +549,8 @@ func (m *model) sortOptionsKey(msg string) {
 func (m *model) editorPickerKey(msg string) tea.Cmd {
 	switch {
 	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg),
-		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg):
+		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg),
+		slices.Contains(common.Hotkeys.OpenDocker, msg):
 		m.editorPicker.Close()
 	case slices.Contains(common.Hotkeys.Confirm, msg), isSpaceKey(msg):
 		return m.confirmEditorPicker()
@@ -561,6 +563,12 @@ func (m *model) editorPickerKey(msg string) tea.Cmd {
 	case slices.Contains(common.Hotkeys.PageDown, msg):
 		m.editorPicker.PageDown()
 	default:
+		if m.editorPicker.Highlight {
+			if m.editorPicker.SelectLabel(msg) {
+				return m.confirmEditorPicker()
+			}
+			break
+		}
 		if n, err := strconv.Atoi(msg); err == nil && m.editorPicker.SelectNumber(n) {
 			return m.confirmEditorPicker()
 		}

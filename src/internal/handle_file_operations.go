@@ -373,6 +373,40 @@ func (m *model) askTransferToPanel(targetIndex int, cut bool) {
 	m.showNotify(fmt.Sprintf("%s %d items?", verb, len(items)), "To: "+target, notify.TransferAction)
 }
 
+// askTransferChoice asks whether to move (Enter) or copy (c) the items to the panel at targetIndex
+func (m *model) askTransferChoice(targetIndex int) {
+	items, target := m.getTransferItemsAndTarget(targetIndex)
+	if len(items) == 0 {
+		return
+	}
+	m.pendingTransfer = &pendingTransfer{targetIndex: targetIndex, cut: true}
+	m.showNotify(fmt.Sprintf("Move or copy %d items?", len(items)), "To: "+target, notify.TransferChoiceAction)
+}
+
+// transferChoiceKey handles the keys of the move or copy dialog
+func (m *model) transferChoiceKey(msg string) tea.Cmd {
+	switch {
+	case msg == transferMoveKey:
+		m.notifyModel.Close()
+		return m.confirmTransfer()
+	case msg == transferCopyKey:
+		m.notifyModel.Close()
+		if m.pendingTransfer != nil {
+			m.pendingTransfer.cut = false
+		}
+		return m.confirmTransfer()
+	case isCancelKey(msg):
+		m.notifyModel.Close()
+		m.pendingTransfer = nil
+	}
+	return nil
+}
+
+const (
+	transferMoveKey = "m"
+	transferCopyKey = "c"
+)
+
 func (m *model) confirmTransfer() tea.Cmd {
 	t := m.pendingTransfer
 	m.pendingTransfer = nil
@@ -668,6 +702,28 @@ func (msg ViewerEditMsg) ApplyToModel(m *model) tea.Cmd {
 	})
 }
 
+// ViewerActionMsg is sent when a copy or move key is pressed in a viewer window
+type ViewerActionMsg struct {
+	BaseMessage
+
+	action string
+}
+
+func NewViewerActionMsg(action string) ViewerActionMsg { return ViewerActionMsg{action: action} }
+
+// ApplyToModel asks for confirmation to copy or move the items to the requested panel
+func (msg ViewerActionMsg) ApplyToModel(m *model) tea.Cmd {
+	verb, num, hasNum := strings.Cut(msg.action, ":")
+	cut := strings.HasPrefix(verb, "move")
+	switch {
+	case !hasNum && (verb == "copy-next" || verb == "move-next"):
+		m.askTransferToNextPanel(cut)
+	case hasNum && (verb == "copy" || verb == "move") && len(num) == 1 && num[0] >= '0' && num[0] <= '9':
+		m.askTransferToPanel((int(num[0]-'0')+9)%10, cut) //nolint:mnd // key 0 is the tenth panel
+	}
+	return nil
+}
+
 // ViewerNavMsg is sent when up or down is pressed in a viewer window
 type ViewerNavMsg struct {
 	BaseMessage
@@ -805,6 +861,9 @@ func (m *model) confirmEditorPicker() tea.Cmd {
 	if purpose == pickProduct {
 		return m.generateProduct(idx)
 	}
+	if purpose == pickContainer {
+		return m.openContainer(idx)
+	}
 	if purpose == pickProperty {
 		property := ""
 		if idx > 0 && idx < len(m.editorPicker.Items) {
@@ -885,6 +944,34 @@ func (m *model) viewFile() tea.Cmd {
 		if err := viewer.Open(path, choices); err != nil {
 			slog.Error("Error while opening viewer", "error", err)
 			return NewNotifyModalMsg(notify.New(true, "Cannot view file", err.Error(), notify.NoAction), reqID)
+		}
+		return nil
+	}
+}
+
+// serveHTML opens the HTML file under the cursor in the browser, through a local web server.
+// It does nothing for other files.
+func (m *model) serveHTML() tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	if panel.Empty() {
+		return nil
+	}
+	path := panel.GetFocusedItem().Location
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".html" && ext != ".htm" {
+		return nil
+	}
+	reqID := m.nextIoReqCnt()
+	return func() tea.Msg {
+		if remote.IsPath(path) {
+			local, err := fetchRemoteForView(path)
+			if err != nil {
+				return NewNotifyModalMsg(notify.New(true, "Cannot open file", err.Error(), notify.NoAction), reqID)
+			}
+			path = local
+		}
+		if err := viewer.OpenSite(path); err != nil {
+			slog.Error("Error while serving HTML file", "error", err)
+			return NewNotifyModalMsg(notify.New(true, "Cannot open file", err.Error(), notify.NoAction), reqID)
 		}
 		return nil
 	}
@@ -986,25 +1073,13 @@ func (m *model) openDirectoryWithEditor() tea.Cmd {
 // Copy file path
 // TODO: This is also an IO operations, do it via tea.Cmd
 func (m *model) copyPath() {
-	pathText := m.copyPathText()
-	if pathText == "" {
+	panel := m.getFocusedFilePanel()
+	if panel.Empty() {
 		return
 	}
-
-	if err := m.writeClipboard(pathText); err != nil {
-		slog.Error("Error while copy path", "error", err)
-	}
-}
-
-// copyPathText returns the path text to copy, containing all selected paths or the focused path.
-func (m *model) copyPathText() string {
-	panel := m.getFocusedFilePanel()
-
-	if panel.Empty() {
-		return ""
-	}
-
-	return pathForUser(m.getSelectedOrFocusedPaths(panel))
+	count := max(panel.SelectedCount(), 1)
+	m.showNotify(fmt.Sprintf("Copy %d paths?", count),
+		"Absolute, name, full name, or git-relative", notify.CopyPathAction)
 }
 
 // pathForUser turns the encoded remote locations into the user@host:/path form

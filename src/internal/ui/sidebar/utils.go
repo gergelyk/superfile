@@ -3,12 +3,14 @@ package sidebar
 import (
 	"log/slog"
 
+	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
 // isDivider returns true if the directory is one of the section dividers.
 func (d directory) isDivider() bool {
-	return d == homeDividerDir || d == pinnedDividerDir || d == remoteDividerDir || d == diskDividerDir
+	return d == homeDividerDir || d == pinnedDividerDir || d == remoteDividerDir || d == dockerDividerDir ||
+		d == diskDividerDir
 }
 
 // requiredHeight returns the number of terminal lines required to render this item.
@@ -77,9 +79,18 @@ func (s *Model) GetCurrentDirectoryLocation() string {
 	return s.directories[s.cursor].Location
 }
 
+// GetCurrentDirectory returns the name and the location of the currently selected directory
+func (s *Model) GetCurrentDirectory() (string, string) {
+	if s.isCursorInvalid() || s.NoActualDir() {
+		return "", ""
+	}
+	return s.directories[s.cursor].Name, s.directories[s.cursor].Location
+}
+
 // isPinnedSection tells if the directories of the section are user's pins, which can be renamed and unpinned
 func isPinnedSection(section string) bool {
-	return section == utils.SidebarSectionPinned || section == utils.SidebarSectionRemote
+	return section == utils.SidebarSectionPinned || section == utils.SidebarSectionRemote ||
+		section == utils.SidebarSectionDocker
 }
 
 // GetWidth returns the current width of the sidebar.
@@ -99,6 +110,32 @@ func (m *Model) SetHeight(height int) {
 		return
 	}
 	m.height = height
+}
+
+// SetMaxHeight makes the sidebar only as high as its content, but not higher than maxHeight.
+func (m *Model) SetMaxHeight(maxHeight int) {
+	m.maxHeight = maxHeight
+	m.fitHeight()
+}
+
+func (m *Model) fitHeight() {
+	if m.maxHeight <= 0 {
+		return
+	}
+	content := sideBarInitialHeight + common.BorderPadding
+	for _, d := range m.directories {
+		content += d.requiredHeight()
+	}
+	m.height = max(min(content, m.maxHeight), minHeight)
+}
+
+// SetWidth updates the total width of the sidebar, with borders
+func (m *Model) SetWidth(width int) {
+	if m.disabled || width == m.width {
+		return
+	}
+	m.width = width
+	m.searchBar.SetWidth(max(width-common.BorderPadding-searchBarPadding, 1))
 }
 
 // Disabled returns true if the sidebar is currently disabled.

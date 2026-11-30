@@ -2,6 +2,7 @@
 // and modified like local ones. A remote location is encoded as a path that survives the filepath
 // functions: Root, the "user@host:port" segment, then the absolute path on the server,
 // e.g. /.spf-ssh/me@example.com:22/home/me/docs
+// The segment of a Docker container is "docker:" and its name.
 // The segment of a WebDAV server is prefixed with "dav:" or "davs:" (http or https).
 package remote
 
@@ -38,11 +39,17 @@ type Host struct {
 }
 
 // IsWebDAV tells whether the host is a WebDAV server
-func (h Host) IsWebDAV() bool { return h.Scheme != "" }
+func (h Host) IsWebDAV() bool { return h.Scheme == SchemeHTTP || h.Scheme == SchemeHTTPS }
+
+// IsDocker tells whether the host is a container of the local Docker
+func (h Host) IsDocker() bool { return h.Scheme == SchemeDocker }
 
 // String returns "user@addr:port". WebDAV hosts have a "dav:" or "davs:" prefix,
 // and no "user@" if there is no user.
 func (h Host) String() string {
+	if h.IsDocker() {
+		return segmentDocker + h.Addr
+	}
 	s := h.Addr + ":" + strconv.Itoa(h.Port)
 	if h.User != "" || !h.IsWebDAV() {
 		s = h.User + "@" + s
@@ -63,6 +70,12 @@ func (h Host) Path(rel string) string {
 
 // ParseHost parses the result of Host.String
 func ParseHost(s string) (Host, bool) {
+	if name, ok := strings.CutPrefix(s, segmentDocker); ok {
+		if name == "" || strings.ContainsAny(name, "@/") {
+			return Host{}, false
+		}
+		return ContainerHost(name), true
+	}
 	scheme := ""
 	if rest, ok := strings.CutPrefix(s, segmentHTTPS); ok {
 		scheme, s = SchemeHTTPS, rest
@@ -112,11 +125,30 @@ func IsPath(p string) bool {
 	return ok
 }
 
+// Target describes the server of the host, e.g. "ssh:me@example.com:22", "webdav:me@example.com:80"
+// or "docker:web-1"
+func (h Host) Target() string {
+	switch {
+	case h.IsDocker():
+		return segmentDocker + h.Addr
+	case h.IsWebDAV():
+		s := h.Addr + ":" + strconv.Itoa(h.Port)
+		if h.User != "" {
+			s = h.User + "@" + s
+		}
+		return "webdav:" + s
+	}
+	return "ssh:" + h.User + "@" + h.Addr + ":" + strconv.Itoa(h.Port)
+}
+
 // Label returns a short human readable form of an encoded location
 func Label(p string) string {
 	h, rel, ok := Split(p)
 	if !ok {
 		return p
+	}
+	if h.IsDocker() {
+		return segmentDocker + h.Addr + ":" + rel
 	}
 	if h.IsWebDAV() {
 		return h.Scheme + "://" + h.Addr + rel

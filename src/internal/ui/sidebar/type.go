@@ -27,6 +27,8 @@ type Model struct {
 	pinnedMgr   *PinnedManager
 	width       int
 	height      int
-	disabled    bool
-	sections    []string
+	// maxHeight, when set, lets the sidebar shrink to its content
+	maxHeight int
+	disabled  bool
+	sections  []string
 }

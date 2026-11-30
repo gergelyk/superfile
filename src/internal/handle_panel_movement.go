@@ -3,10 +3,7 @@ package internal
 import (
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -26,9 +23,19 @@ func (m *model) parentDirectory() {
 	}
 }
 
-// Go to the home directory
+// Go to the home directory. On a remote location it is the home directory of the account on the
+// server, or the root of a WebDAV server or a container.
 func (m *model) homeDirectory() {
-	if err := m.updateCurrentFilePanelDir(variable.HomeDir); err != nil {
+	home := variable.HomeDir
+	if host, _, ok := remote.Split(m.getFocusedFilePanel().Location); ok {
+		remoteHome, err := remote.Home(host)
+		if err != nil {
+			slog.Error("Error while getting the remote home directory", "error", err)
+			return
+		}
+		home = remoteHome
+	}
+	if err := m.updateCurrentFilePanelDir(home); err != nil {
 		slog.Error("Error while changing to home directory", "error", err)
 	}
 }
@@ -81,51 +88,8 @@ func (m *model) enterPanel() tea.Cmd {
 		// Continue with preview if file is not writable
 		slog.Error("Error while writing to chooser file, continuing with file open", "error", chooserErr)
 	}
-	return m.executeOpenCommand()
-}
-
-func (m *model) executeOpenCommand() tea.Cmd {
-	panel := m.getFocusedFilePanel()
-	return m.withLocalCopy(panel.GetFocusedItem().Location, false, func(local string) tea.Cmd {
-		launchOpen(local)
-		return nil
-	})
-}
-
-// launchOpen opens the file with the default application
-func launchOpen(filePath string) {
-	openCommand := "xdg-open"
-	switch runtime.GOOS {
-	case utils.OsDarwin:
-		openCommand = "open"
-	case utils.OsWindows:
-		dllpath := filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "rundll32.exe")
-		dllfile := "url.dll,FileProtocolHandler"
-
-		//nolint:gosec // Uses Windows system handler to open the selected file.
-		cmd := exec.Command(dllpath, dllfile, filePath)
-		err := cmd.Start()
-		if err != nil {
-			slog.Error("Error while open file with", "error", err)
-		}
-
-		return
-	}
-
-	// For now open_with works only for mac and linux
-	// TODO: Make it in parity with windows.
-	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(filePath), "."))
-	if extEditor, ok := common.Config.OpenWith[ext]; ok {
-		openCommand = extEditor
-	}
-
-	cmd := exec.Command(openCommand, filePath)
-	utils.DetachFromTerminal(cmd)
-	err := cmd.Start()
-	if err != nil {
-		// TODO: This kind of errors should go to user facing pop ups
-		slog.Error("Error while open file with", "error", err)
-	}
+	// Other files are not opened with Enter
+	return nil
 }
 
 // Switch to the directory where the sidebar cursor is located
@@ -137,11 +101,15 @@ func (m *model) sidebarSelectDirectory() tea.Cmd {
 	}
 	// TODO(Refactor): Move this to a function m.ResetFocus()
 	location := m.sidebarModel.GetCurrentDirectoryLocation()
-	if host, _, ok := remote.Split(location); ok && !remote.Connected(host) {
+	bookmarkName, _ := m.sidebarModel.GetCurrentDirectory()
+	if host, _, ok := remote.Split(location); ok && !remote.Connected(host) && !host.IsDocker() {
 		// Passwords are never saved, so the connection has to be made again
 		m.focusPanel = nonePanelFocus
 		m.getFocusedFilePanel().IsFocused = true
-		return m.openRemoteModal(host, location)
+		return m.openRemoteModal(host, location, bookmarkName)
+	}
+	if host, _, ok := remote.Split(location); ok {
+		return m.openRemoteBookmark(host, bookmarkName, location)
 	}
 	m.focusPanel = nonePanelFocus
 	panel := m.getFocusedFilePanel()
@@ -149,9 +117,31 @@ func (m *model) sidebarSelectDirectory() tea.Cmd {
 	err := m.updateCurrentFilePanelDir(location)
 	if err != nil {
 		slog.Error("Error switching to sidebar directory", "error", err)
+	} else {
+		panel.BookmarkName, panel.BookmarkLocation = bookmarkName, location
 	}
 	panel.IsFocused = true
 	return nil
+}
+
+// sidebarConnectKey opens the connection dialog of the remote bookmark under the cursor
+const sidebarConnectKey = "ctrl+o"
+
+// sidebarConnectDialog shows the connection dialog of the remote bookmark under the cursor, also if
+// the server is connected already. Containers have nothing to configure.
+func (m *model) sidebarConnectDialog() tea.Cmd {
+	if m.sidebarModel.NoActualDir() {
+		return nil
+	}
+	location := m.sidebarModel.GetCurrentDirectoryLocation()
+	host, _, ok := remote.Split(location)
+	if !ok || host.IsDocker() {
+		return nil
+	}
+	bookmarkName, _ := m.sidebarModel.GetCurrentDirectory()
+	m.focusPanel = nonePanelFocus
+	m.getFocusedFilePanel().IsFocused = true
+	return m.openRemoteModal(host, location, bookmarkName)
 }
 
 // Toggle dotfile display or not

@@ -135,6 +135,16 @@ func SetSelectHandler(fn func(toggle bool) bool) {
 	mu.Unlock()
 }
 
+var actionHandler func(action string) //nolint:gochecknoglobals // shared app state
+
+// SetActionHandler sets the function called when a copy or move key is pressed in a viewer
+// window. The action is "copy-next", "move-next", "copy:N" or "move:N", where N is a panel number.
+func SetActionHandler(fn func(action string)) {
+	mu.Lock()
+	actionHandler = fn
+	mu.Unlock()
+}
+
 type entry struct {
 	path    string
 	editors []Choice
@@ -215,6 +225,7 @@ func startServer() error {
 	mux.HandleFunc("/default-edit/", handleDefaultEdit)
 	mux.HandleFunc("/nav/", handleNav)
 	mux.HandleFunc("/select/", handleSelect)
+	mux.HandleFunc("/action/", handleAction)
 	mux.HandleFunc("/hex/", handleHex)
 	srv = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderLimit}
 	baseURL = "http://" + ln.Addr().String()
@@ -299,6 +310,18 @@ func handleNav(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte(url))
+}
+
+func handleAction(w http.ResponseWriter, r *http.Request) {
+	_, _, ok := lookup(r, "/action/")
+	mu.Lock()
+	fn := actionHandler
+	mu.Unlock()
+	if !ok || r.Method != http.MethodPost || fn == nil {
+		http.NotFound(w, r)
+		return
+	}
+	fn(r.URL.Query().Get("a"))
 }
 
 func handleSelect(w http.ResponseWriter, r *http.Request) {
@@ -513,6 +536,10 @@ body.has-map main{padding-right:130px}
 #editors{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center}
 #editors>div{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:16px;min-width:240px}
 #editors button{display:block;width:100%;margin:6px 0;padding:6px;background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:4px;cursor:pointer;text-align:left}
+#help{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center}
+#help>div{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:16px}
+#help td{padding:2px 12px 2px 0;font-size:13px}
+#help td:first-child{font-family:monospace;color:#58a6ff}
 #editors button:focus{outline:2px solid #58a6ff}
 [hidden]{display:none!important}
 #search{position:fixed;bottom:0;left:0;right:0;padding:8px;background:#161b22;border-top:1px solid #30363d}
@@ -531,7 +558,7 @@ body.has-map main{padding-right:130px}
 #hex .bw{color:#79c0ff}
 #hex .bc{color:#ff7b72}
 #hex .bh{color:#ffa657}
-</style></head><body><header>` + html.EscapeString(title) + ` <span style="float:right;color:#8b949e">q / Esc to close</span></header><main>` + body + `</main>` + closeScript + minimapScript + `</body></html>`
+</style></head><body><header>` + html.EscapeString(title) + ` <span style="float:right;color:#8b949e">q / Esc to close</span></header><main>` + body + `</main>` + helpScript + closeScript + minimapScript + `</body></html>`
 }
 
 // editorUI renders the editor picker and the E / F4 handler
@@ -614,6 +641,18 @@ const sync = toggle => fetch('/select/` + token + `?toggle=' + toggle, {method: 
 });
 sync(0);
 addEventListener('focus', () => sync(0));
+const act = a => fetch('/action/` + token + `?a=' + a, {method: 'POST'}).then(r => { if (r.ok) window.close(); });
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.metaKey || e.altKey) return;
+  const m = /^Digit(\d)$/.exec(e.code);
+  if (e.key === 'F5' || e.key === 'F6') {
+    e.preventDefault();
+    act((e.key === 'F5' ? 'copy' : 'move') + '-next');
+  } else if (m && (e.ctrlKey || e.shiftKey)) {
+    e.preventDefault();
+    act((e.ctrlKey ? 'copy:' : 'move:') + m[1]);
+  }
+});
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const d = {ArrowUp: -1, ArrowDown: 1}[e.key];
@@ -678,6 +717,38 @@ const minimapScript = `<script>
   addEventListener('resize', update);
   addEventListener('viewchange', build);
   build();
+})();
+</script>`
+
+const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
+<tr><td>Up / Down</td><td>previous / next file</td></tr>
+<tr><td>Space</td><td>select or unselect the file</td></tr>
+<tr><td>e / Ctrl+e</td><td>close and edit in the default editor</td></tr>
+<tr><td>E / F4</td><td>open with an editor</td></tr>
+<tr><td>F5 / F6</td><td>copy / move to the next panel</td></tr>
+<tr><td>Ctrl+N / Shift+N</td><td>copy / move to panel N (0-9)</td></tr>
+<tr><td>Tab / v / F3</td><td>switch rendered and source view</td></tr>
+<tr><td>/</td><td>search</td></tr>
+<tr><td>+ / - / f / r</td><td>zoom in / out / fit / reset</td></tr>
+<tr><td>h j k l</td><td>scroll</td></tr>
+<tr><td>?</td><td>show or hide this help</td></tr>
+<tr><td>q / Esc</td><td>close the window</td></tr>
+</table></div></div>
+<script>
+(() => {
+  const help = document.getElementById('help');
+  addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === '?') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      help.hidden = !help.hidden;
+    } else if (!help.hidden && (e.key === 'Escape' || e.key === 'q')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      help.hidden = true;
+    }
+  }, true);
 })();
 </script>`
 
@@ -833,7 +904,11 @@ try {
 
 // launch opens url in an app-style browser window when one is available,
 // falling back to the system default opener.
-func launch(url string) error {
+func launch(url string) error { return launchBrowser(url, true) }
+
+// launchBrowser opens url in the browser. With appWindow, a Chromium based browser shows it
+// without the toolbars, if there is one.
+func launchBrowser(url string, appWindow bool) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -842,6 +917,9 @@ func launch(url string) error {
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
 		for _, b := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"} {
+			if !appWindow {
+				break
+			}
 			if p, err := exec.LookPath(b); err == nil {
 				cmd = exec.Command(p, "--app="+url)
 				break

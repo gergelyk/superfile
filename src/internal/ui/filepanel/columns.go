@@ -75,7 +75,7 @@ func (m *Model) renderDelimiter(indexElement int, columnWidth int) string {
 func (m *Model) renderFileSize(indexElement int, columnWidth int) string {
 	elem := m.GetElementAtIdx(indexElement)
 	isSelected := m.CheckSelected(elem.Location)
-	sizeValue := common.FormatFileSize(elem.Info.Size())
+	sizeValue := common.FormatFileSizeAligned(elem.Info.Size())
 	if elem.Info.IsDir() {
 		sizeValue = ""
 	}

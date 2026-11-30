@@ -55,6 +55,16 @@ func (m *Model) Render() string {
 		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render("  ")
 		inputKeysText = common.ModalConfirm.Render(" (r) Relative ") + gap +
 			common.ModalConfirm.Render(" (a) Absolute ") + gap + common.ModalCancelInputText
+	case TransferChoiceAction:
+		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render("  ")
+		inputKeysText = common.ModalConfirm.Render(" (m) Move ") + gap +
+			common.ModalConfirm.Render(" (c) Copy ") + gap + common.ModalCancelInputText
+	case CopyPathAction:
+		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render(" ")
+		inputKeysText = common.ModalConfirm.Render(" (a) Abs ") + gap +
+			common.ModalConfirm.Render(" (n) Name ") + gap +
+			common.ModalConfirm.Render(" (f) Full ") + gap +
+			common.ModalConfirm.Render(" (g) Git ") + gap + common.ModalCancelInputText
 	case NoAction, BulkRenameRetryAction:
 		inputKeysText = common.ModalOkayInputText
 	default:

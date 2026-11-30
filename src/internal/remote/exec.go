@@ -17,11 +17,20 @@ func Exec(dirPath string, command string, timeout time.Duration) (int, string, e
 	if err != nil {
 		return -1, "", err
 	}
+	if h.IsDocker() {
+		if err = ConnectDocker(h); err != nil {
+			return -1, "", err
+		}
+	}
 	mu.Lock()
 	s := sessions[h]
 	mu.Unlock()
 	if s == nil {
 		return -1, "", fmt.Errorf("%w: %s", ErrNotConnected, h)
+	}
+	if d, ok := s.be.(*dockerBackend); ok {
+		code, out, execErr := d.execIn(rel, command, timeout)
+		return code, out, wrapErr(h, execErr)
 	}
 	if s.ssh == nil {
 		return -1, "", errors.New("commands cannot be run on WebDAV servers")

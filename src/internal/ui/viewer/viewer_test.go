@@ -89,6 +89,27 @@ func TestDefaultEdit(t *testing.T) {
 	assert.Equal(t, file, <-got)
 }
 
+func TestActionAndHelp(t *testing.T) {
+	got := make(chan string, 1)
+	SetActionHandler(func(a string) { got <- a })
+	t.Cleanup(func() { SetActionHandler(nil) })
+	url, err := URL(write(t, "c.txt", "hello"), nil)
+	require.NoError(t, err)
+
+	page, err := http.Get(url)
+	require.NoError(t, err)
+	defer page.Body.Close()
+	body, err := io.ReadAll(page.Body)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `id="help"`)
+
+	resp, err := http.Post(strings.Replace(url, "/v/", "/action/", 1)+"?a=move:3", "text/plain", nil)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "move:3", <-got)
+}
+
 func TestNavAndSelect(t *testing.T) {
 	selected := make(chan bool, 1)
 	SetNavHandler(func(delta int) (string, error) { return "/v/next" + strings.Repeat("x", delta), nil })

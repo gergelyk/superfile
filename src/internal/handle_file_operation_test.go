@@ -42,6 +42,7 @@ func TestCopyPath(t *testing.T) {
 		setFilePanelSelectedItemByLocation(t, m.getFocusedFilePanel(), file1)
 
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
+		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
 		assert.Equal(t, file1, copiedText)
 	})
@@ -57,6 +58,7 @@ func TestCopyPath(t *testing.T) {
 		setFilePanelSelectedItemByLocation(t, panel, dir1)
 
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
+		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
 		assert.Equal(t, strings.Join([]string{file1, file2}, "\n"), copiedText)
 	})
@@ -70,6 +72,7 @@ func TestCopyPath(t *testing.T) {
 		setFilePanelSelectedItemByLocation(t, panel, file2)
 
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
+		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
 		assert.Equal(t, file2, copiedText)
 	})
@@ -80,6 +83,7 @@ func TestCopyPath(t *testing.T) {
 		captureClipboard(m)
 
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
+		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
 		assert.Empty(t, copiedText)
 	})

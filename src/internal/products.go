@@ -26,6 +26,7 @@ const (
 	pickEditor pickerPurpose = iota
 	pickProperty
 	pickProduct
+	pickContainer
 )
 
 // Indexes of the products in the picker

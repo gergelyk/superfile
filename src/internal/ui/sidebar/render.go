@@ -24,7 +24,18 @@ func (s *Model) Render(sidebarFocused bool, currentFilePanelLocation string) str
 		r.SetBorderTitle(sidebarTitle)
 	}
 	if sidebarFocused && s.width >= minReturnHintSidebarWidth {
-		r.SetBorderInfoItems(sidebarReturnHint)
+		hint := sidebarReturnHint
+		if s.SelectedDiskLocation() != "" && s.width >= minUnmountHintSidebarWidth {
+			hint = sidebarUnmountHint + " | " + hint
+		}
+		if s.SelectedPinnedLocation() != "" && s.width >= minUnmountHintSidebarWidth {
+			hint = renameKey() + " -> rename | " + hint
+		}
+		if s.SelectedRemoteLocation() != "" && s.width >= minUnmountHintSidebarWidth {
+			// Esc is the same everywhere, there is no room for it
+			hint = "ctrl+o -> connect | " + renameKey() + " -> rename"
+		}
+		r.SetBorderInfoItems(hint)
 	}
 
 	if s.searchBar.Focused() || s.searchBar.Value() != "" || sidebarFocused {
@@ -68,6 +79,8 @@ func (s *Model) directoriesRender(curFilePanelFileLocation string, //nolint:goco
 			r.AddLines("", common.SideBarPinnedDivider, "")
 		case remoteDividerDir:
 			r.AddLines("", common.SideBarRemoteDivider, "")
+		case dockerDividerDir:
+			r.AddLines("", common.SideBarDockerDivider, "")
 		case diskDividerDir:
 			r.AddLines("", common.SideBarDisksDivider, "")
 		default:
@@ -107,4 +120,12 @@ func shortcutPrefix(d directory) string {
 		return "  "
 	}
 	return d.Shortcut + " "
+}
+
+// renameKey returns the first key that renames a bookmark
+func renameKey() string {
+	if keys := common.Hotkeys.FilePanelItemRename; len(keys) > 0 && keys[0] != "" {
+		return keys[0]
+	}
+	return "rename"
 }

@@ -287,6 +287,16 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         []string{"1-9, 0"},
+			description:    "Go to panel N (0 is the tenth panel)",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         []string{"shift+1-9, 0"},
+			description:    "Move or copy to panel N (m moves, c copies, q or Esc cancels)",
+			hotkeyWorkType: globalType,
+		},
+		{
 			hotkey:         common.Hotkeys.CopyToNextPanel,
 			description:    "Copy to next panel",
 			hotkeyWorkType: globalType,
@@ -337,6 +347,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: normalType,
 		},
 		{
+			hotkey:         common.Hotkeys.ServeHTML,
+			description:    "Open the HTML file under the cursor in the browser, through a local web server",
+			hotkeyWorkType: normalType,
+		},
+		{
 			hotkey:         common.Hotkeys.ViewFile,
 			description:    "View in a browser (also remote files up to 5 MiB)",
 			hotkeyWorkType: normalType,
@@ -359,6 +374,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		{
 			hotkey:         common.Hotkeys.GenerateThumbnails,
 			description:    "Generate thumbnails (.thumbs) of the selected images",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.OpenDocker,
+			description:    "Browse the files of a running Docker container",
 			hotkeyWorkType: normalType,
 		},
 		{

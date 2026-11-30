@@ -66,10 +66,22 @@ func newDavBackend(h Host, password string) *davBackend {
 }
 
 func (b *davBackend) ReadDir(p string) ([]os.FileInfo, error) { return b.c.ReadDir(p) }
-func (b *davBackend) Stat(p string) (os.FileInfo, error)      { return b.c.Stat(p) }
+
+// Stat never returns a nil *File inside a non-nil interface, as the client does on errors
+func (b *davBackend) Stat(p string) (os.FileInfo, error) {
+	info, err := b.c.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	// The client also returns a nil *File without an error, when the server sends no usable properties
+	if f, ok := info.(*gowebdav.File); ok && f == nil {
+		return nil, &os.PathError{Op: "stat", Path: p, Err: os.ErrNotExist}
+	}
+	return info, nil
+}
 
 // Lstat is the same as Stat, as there are no symlinks
-func (b *davBackend) Lstat(p string) (os.FileInfo, error) { return b.c.Stat(p) }
+func (b *davBackend) Lstat(p string) (os.FileInfo, error) { return b.Stat(p) }
 
 // RealPath returns the path as it is, there is no home directory
 func (b *davBackend) RealPath(p string) (string, error) { return p, nil }

@@ -23,23 +23,6 @@ func TestPanelNumberLabel(t *testing.T) {
 	assert.Empty(t, filepanel.PanelNumberLabel(10))
 }
 
-func TestPanelTransferTarget(t *testing.T) {
-	idx, cut := panelTransferTarget("3")
-	assert.Equal(t, 2, idx)
-	assert.False(t, cut)
-	idx, cut = panelTransferTarget("0")
-	assert.Equal(t, 9, idx)
-	assert.False(t, cut)
-	idx, cut = panelTransferTarget("@")
-	assert.Equal(t, 1, idx)
-	assert.True(t, cut)
-	idx, cut = panelTransferTarget(")")
-	assert.Equal(t, 9, idx)
-	assert.True(t, cut)
-	assert.False(t, isPanelTransferKey("a"))
-	assert.False(t, isPanelTransferKey("12"))
-}
-
 func TestTransferToPanel(t *testing.T) {
 	curTestDir := filepath.Join(testDir, "TestTransferToPanel")
 	dir1 := filepath.Join(curTestDir, "dir1")
@@ -55,10 +38,10 @@ func TestTransferToPanel(t *testing.T) {
 		return p
 	}
 
-	t.Run("Copy with number", func(t *testing.T) {
+	t.Run("Copy with c in the shift+number dialog", func(t *testing.T) {
 		p := setup(t)
-		p.SendKey("2")
-		p.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+		p.SendKey("@")
+		p.SendKey("c")
 		assert.Eventually(t, func() bool {
 			_, err := os.Lstat(filepath.Join(dir2, "file1.txt"))
 			return err == nil
@@ -66,10 +49,10 @@ func TestTransferToPanel(t *testing.T) {
 		assert.FileExists(t, file1)
 	})
 
-	t.Run("Move with shift+number", func(t *testing.T) {
+	t.Run("Move with m in the shift+number dialog", func(t *testing.T) {
 		p := setup(t)
 		p.SendKey("@")
-		p.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+		p.SendKey("m")
 		assert.Eventually(t, func() bool {
 			_, err := os.Lstat(filepath.Join(dir2, "file1.txt"))
 			return err == nil
@@ -110,13 +93,13 @@ func TestTransferDoesNotOverwrite(t *testing.T) {
 	dir2 := filepath.Join(curTestDir, "dir2")
 	file1 := filepath.Join(dir1, "file1.txt")
 	existing := filepath.Join(dir2, "file1.txt")
-	for _, key := range []string{"2", "@"} {
+	for _, choice := range []tea.KeyPressMsg{{Code: 'c', Text: "c"}, {Code: 'm', Text: "m"}} {
 		utils.SetupDirectories(t, curTestDir, dir1, dir2)
 		utils.SetupFilesWithData(t, []byte("new"), file1)
 		utils.SetupFilesWithData(t, []byte("old"), existing)
 		p := NewTestTeaProgWithEventLoop(t, defaultTestModel(dir1, dir2))
-		p.SendKey(key)
-		p.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+		p.SendKey("@")
+		p.Send(choice)
 		renamed := filepath.Join(dir2, "file1-1.txt")
 		assert.Eventually(t, func() bool {
 			_, err := os.Lstat(renamed)

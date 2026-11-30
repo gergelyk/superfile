@@ -9,6 +9,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/ui/spferror"
 
 	"github.com/yorukot/superfile/src/internal/editors"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/clipboard"
 	"github.com/yorukot/superfile/src/internal/ui/editorpicker"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
@@ -80,11 +81,19 @@ type model struct {
 	sortModal       sortmodel.Model
 	editorPicker    editorpicker.Model
 	// pickerPurpose tells what editorPicker lists, as it is also used for other choices than editors
-	pickerPurpose   pickerPurpose
-	pendingEditors  []editors.Editor
-	pendingEditPath string
-	spfError        spferror.Model
-	mutexErrorModal sync.Mutex
+	pickerPurpose pickerPurpose
+	// pendingContainers are the names of the containers listed in the picker
+	pendingContainers []string
+	// pendingUnmount is the mount point that the user is asked to confirm to unmount
+	pendingUnmount string
+	// pendingBookmark is the bookmark that the connection dialog is opened from
+	pendingBookmark string
+	// pendingBookmarkHost is the server of that bookmark
+	pendingBookmarkHost remote.Host
+	pendingEditors      []editors.Editor
+	pendingEditPath     string
+	spfError            spferror.Model
+	mutexErrorModal     sync.Mutex
 
 	// Zoxide client for directory tracking
 	zClient *zoxidelib.Client

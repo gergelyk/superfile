@@ -71,7 +71,7 @@ func PropertyValue(path string, info os.FileInfo, prop string) string {
 		if info.IsDir() {
 			return ""
 		}
-		return common.FormatFileSize(info.Size())
+		return common.FormatFileSizeAligned(info.Size())
 	}
 
 	key := propertyKey{path, prop, info.ModTime()}
@@ -97,7 +97,7 @@ func remoteProperty(info os.FileInfo, prop string) string {
 		if info.IsDir() {
 			return ""
 		}
-		return common.FormatFileSize(info.Size())
+		return common.FormatFileSizeAligned(info.Size())
 	case keyFileType:
 		return simpleFileType(info)
 	}

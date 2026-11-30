@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -322,4 +323,16 @@ func TestFormatSizeInternal(t *testing.T) {
 		actual := formatSizeInternal(1035, KibibyteSize, unitsBin())
 		assert.Equal(t, "1.01 KiB", actual)
 	})
+}
+
+func TestFormatFileSizeAligned(t *testing.T) {
+	Config.FileSizeUseSI = false
+	assert.Equal(t, "512    B  ", FormatFileSizeAligned(512))
+	assert.Equal(t, "1.46 KiB", FormatFileSizeAligned(1500))
+	// the decimal points line up when the texts are right-aligned
+	for _, size := range []int64{0, 7, 512, 1500, 15000, 5 << 20, 3 << 30} {
+		text := FormatFileSizeAligned(size)
+		point := strings.IndexAny(text, ". ")
+		assert.Equal(t, len(".00 KiB"), len(text)-point, text)
+	}
 }

@@ -8,6 +8,8 @@ import (
 
 	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
+	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
 // PinnedItemRename initiates the rename process for the currently selected pinned directory.
@@ -85,6 +87,7 @@ func (s *Model) HandleSearchBarKey(msg string) {
 		s.SearchBarBlur()
 		s.resetCursor()
 	}
+	s.fitHeight()
 }
 
 // UpdateDirectories refreshes the list of directories based on the search query or section configuration.
@@ -120,6 +123,32 @@ func (s *Model) SelectedPinnedLocation() string {
 		return ""
 	}
 	return s.directories[s.cursor].Location
+}
+
+// SelectedRemoteLocation returns the location of the SSH or WebDAV bookmark under the cursor,
+// or "" if the cursor is on something else.
+func (s *Model) SelectedRemoteLocation() string {
+	if s.isCursorInvalid() {
+		return ""
+	}
+	loc := s.directories[s.cursor].Location
+	if host, _, ok := remote.Split(loc); ok && !host.IsDocker() {
+		return loc
+	}
+	return ""
+}
+
+// SelectedDiskLocation returns the mount point of the disk under the cursor that can be unmounted,
+// or "" if the cursor is on something else, or on the root disk.
+func (s *Model) SelectedDiskLocation() string {
+	if s.isCursorInvalid() || s.directories[s.cursor].Section != utils.SidebarSectionDisks {
+		return ""
+	}
+	loc := s.directories[s.cursor].Location
+	if loc == "/" {
+		return ""
+	}
+	return loc
 }
 
 // New initializes and returns a new Model for the sidebar correctly set up with configuration.

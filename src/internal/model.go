@@ -276,12 +276,16 @@ func (m *model) updateComponentDimensions() tea.Cmd {
 	return m.setMainModelDimensions()
 }
 
-// sidebarVisible reports whether the sidebar takes space in the layout
+// sidebarVisible reports whether the sidebar takes space in the layout.
+// Bookmarks are shown in a dialog on top of the panels, so they never do.
 func (m *model) sidebarVisible() bool {
-	if common.Config.SidebarWidth == 0 {
-		return false
-	}
-	return !common.Config.AutoHideSidebar || m.focusPanel == sidebarFocus
+	return false
+}
+
+// bookmarksDialogSize returns the total size of the bookmarks dialog
+func (m *model) bookmarksDialogSize() (int, int) {
+	const maxHeight = 28
+	return min(common.BookmarksDialogWidth, m.fullWidth), min(maxHeight, max(m.fullHeight-common.BorderPadding, 0))
 }
 
 func (m *model) sidebarTotalWidth() int {
@@ -296,7 +300,9 @@ func (m *model) setMainModelDimensions() tea.Cmd {
 	m.sidebarShown = m.sidebarVisible()
 	m.fileModel.SidebarTotalWidth = m.sidebarTotalWidth()
 	fileModelWidth -= m.fileModel.SidebarTotalWidth
-	m.sidebarModel.SetHeight(m.mainPanelHeight + common.BorderPadding)
+	width, height := m.bookmarksDialogSize()
+	m.sidebarModel.SetWidth(width)
+	m.sidebarModel.SetMaxHeight(height)
 	return m.fileModel.SetDimensions(fileModelWidth, m.mainPanelHeight+common.BorderPadding)
 }
 
@@ -709,7 +715,7 @@ func (m *model) viewContent() string {
 		slog.Error("Invalid layout", "error", err)
 	}
 
-	return m.updateRenderForOverlay(m.mainComponentsRender())
+	return m.updateRenderForOverlay(m.withBookmarksDialog(m.mainComponentsRender()))
 }
 
 func (m *model) updateRenderForOverlay(finalRender string) string { //nolint:funlen // dispatcher
@@ -793,6 +799,17 @@ func (m *model) updateRenderForOverlay(finalRender string) string { //nolint:fun
 	return finalRender
 }
 
+// withBookmarksDialog draws the bookmarks dialog in the middle of the screen while it is focused
+func (m *model) withBookmarksDialog(base string) string {
+	if m.focusPanel != sidebarFocus || m.sidebarModel.Disabled() {
+		return base
+	}
+	dialog := m.sidebarRender()
+	overlayX := m.fullWidth/common.CenterDivisor - m.sidebarModel.GetWidth()/common.CenterDivisor
+	overlayY := m.fullHeight/common.CenterDivisor - m.sidebarModel.GetHeight()/common.CenterDivisor
+	return stringfunction.PlaceOverlay(overlayX, overlayY, dialog, base)
+}
+
 func (m *model) mainComponentsRender() string {
 	fileModel := m.fileModel.Render()
 	mainPanel := fileModel
@@ -812,7 +829,11 @@ func (m *model) mainComponentsRender() string {
 }
 
 func (m *model) pathBarRender() string {
-	path := common.TruncateTextBeginning(m.getFocusedFilePanel().Location, m.fullWidth, "...")
+	loc := m.getFocusedFilePanel().Location
+	if h, rel, ok := remote.Split(loc); ok {
+		loc = h.Target() + " " + rel
+	}
+	path := common.TruncateTextBeginning(loc, m.fullWidth, "...")
 	return common.FooterStyle.Width(m.fullWidth).Render(path)
 }
 

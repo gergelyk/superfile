@@ -214,6 +214,18 @@ func FormatFileSize(size int64) string {
 	return formatSizeInternal(size, power, units)
 }
 
+// FormatFileSizeAligned is like FormatFileSize, but pads the text so that the decimal points
+// and the units line up when the sizes are right-aligned in a column.
+func FormatFileSizeAligned(size int64) string {
+	number, unit, _ := strings.Cut(FormatFileSize(size), " ")
+	if !strings.Contains(number, ".") {
+		number += "   "
+	}
+	return number + " " + unit + strings.Repeat(" ", max(0, sizeUnitWidth-len(unit)))
+}
+
+const sizeUnitWidth = 3
+
 func GetHelpMenuHotkeyString(hotkeys []string) string {
 	var hotkey strings.Builder
 	for i, key := range hotkeys {

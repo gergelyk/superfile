@@ -55,8 +55,17 @@ func (m *Model) Render(focused bool, index int) string {
 
 func (m *Model) renderTopBar(r *rendering.Renderer) {
 	// TODO - Add ansitruncate left in renderer and remove truncation here
-	truncatedPath := common.TruncateTextBeginning(m.Location, m.GetContentWidth()-common.InnerPadding, "...")
-	r.AddLines(common.FilePanelTopDirectoryIcon + common.FilePanelTopPathStyle.Render(truncatedPath))
+	shown, iconColor := m.Location, ""
+	if h, rel, ok := remote.Split(m.Location); ok {
+		shown, iconColor = rel, targetIconColor(h)
+	}
+	truncatedPath := common.TruncateTextBeginning(shown, m.GetContentWidth()-common.InnerPadding, "...")
+	dirIcon := common.FilePanelTopDirectoryIcon
+	if iconColor != "" {
+		dirIcon = common.FilePanelTopDirectoryIconStyle.Foreground(lipgloss.Color(iconColor)).
+			Render(" " + icon.Directory + icon.Space)
+	}
+	r.AddLines(dirIcon + common.FilePanelTopPathStyle.Render(truncatedPath))
 	r.AddSection()
 }
 
@@ -65,7 +74,30 @@ var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "�
 
 const spinnerFrameDuration = 100 * time.Millisecond
 
-// getTitleText shows the loading state of a remote panel, or the free space of a local one
+// Colors of the folder icon of panels on the different kinds of targets
+const (
+	remoteIconColor = "#f7768e"
+	dockerIconColor = "#bb9af7"
+)
+
+func targetIconColor(h remote.Host) string {
+	if h.IsDocker() {
+		return dockerIconColor
+	}
+	return remoteIconColor
+}
+
+// inBookmark tells whether the panel is still inside the bookmark that it was opened from
+func (m *Model) inBookmark() bool {
+	if m.BookmarkName == "" || m.BookmarkLocation == "" {
+		return false
+	}
+	base := strings.TrimSuffix(m.BookmarkLocation, "/")
+	return m.Location == m.BookmarkLocation || strings.HasPrefix(m.Location, base+"/")
+}
+
+// getTitleText shows the loading state and the bookmark name of a remote panel, or the free space of
+// a local one
 func (m *Model) getTitleText() string {
 	if !remote.IsPath(m.Location) {
 		return m.getFreeSpaceText()
@@ -75,6 +107,8 @@ func (m *Model) getTitleText() string {
 	if loading {
 		frame := int(time.Now().UnixMilli()/spinnerFrameDuration.Milliseconds()) % len(spinnerFrames)
 		parts = append(parts, spinnerFrames[frame])
+	} else if m.inBookmark() {
+		parts = append(parts, m.BookmarkName)
 	}
 	if cached {
 		parts = append(parts, "(cached)")

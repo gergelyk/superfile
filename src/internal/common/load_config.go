@@ -72,11 +72,12 @@ func ValidateConfig(c *ConfigType) error {
 		if order != utils.SidebarSectionHome &&
 			order != utils.SidebarSectionPinned &&
 			order != utils.SidebarSectionRemote &&
+			order != utils.SidebarSectionDocker &&
 			order != utils.SidebarSectionDisks {
 			return errors.New(
 				LoadConfigError(
 					"sidebar_sections",
-					"Sidebar sections contain an unsupported value. Allowed values are: home, pinned, remote, disks.",
+					"Sidebar sections contain an unsupported value. Allowed values are: home, pinned, remote, docker, disks.",
 				),
 			)
 		}

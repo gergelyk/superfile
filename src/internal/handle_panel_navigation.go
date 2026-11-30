@@ -195,8 +195,14 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		return m.sidebarSelectDirectory()
 	case slices.Contains(common.Hotkeys.FilePanelItemRename, msg):
 		m.sidebarModel.PinnedItemRename()
+	case msg == sidebarConnectKey:
+		return m.sidebarConnectDialog()
 	case slices.Contains(common.Hotkeys.DeleteItems, msg):
-		m.askUnpinSelected()
+		if m.sidebarModel.SelectedDiskLocation() != "" {
+			m.askUnmountSelected()
+		} else {
+			m.askUnpinSelected()
+		}
 	case slices.Contains(common.Hotkeys.SearchBar, msg):
 		m.sidebarSearchBarFocus()
 	case m.sidebarModel.SelectShortcut(msg):

@@ -45,7 +45,7 @@ func (m *model) terminalSizeWarnRender() string {
 }
 
 func (m *model) terminalSizeWarnAfterFirstRender() string {
-	minimumWidthInt := common.Config.SidebarWidth + common.FilePanelWidthUnit*len(
+	minimumWidthInt := common.FilePanelWidthUnit*len(
 		m.fileModel.FilePanels,
 	) + common.FilePanelWidthUnit - 1
 	minimumWidthString := strconv.Itoa(minimumWidthInt)

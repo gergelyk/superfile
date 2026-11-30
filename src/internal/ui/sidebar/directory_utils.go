@@ -57,15 +57,18 @@ func getDirectories(pinnedMgr *PinnedManager, sections []string) []directory {
 
 // withRemoteSection places the remote section after the pinned one, if the config does not mention it
 func withRemoteSection(sections []string) []string {
-	if slices.Contains(sections, utils.SidebarSectionRemote) {
-		return sections
-	}
-	idx := slices.Index(sections, utils.SidebarSectionPinned)
-	if idx < 0 {
-		return sections
-	}
 	res := slices.Clone(sections)
-	return slices.Insert(res, idx+1, utils.SidebarSectionRemote)
+	if !slices.Contains(res, utils.SidebarSectionRemote) {
+		idx := slices.Index(res, utils.SidebarSectionPinned)
+		if idx < 0 {
+			return sections
+		}
+		res = slices.Insert(res, idx+1, utils.SidebarSectionRemote)
+	}
+	if !slices.Contains(res, utils.SidebarSectionDocker) {
+		res = slices.Insert(res, slices.Index(res, utils.SidebarSectionRemote)+1, utils.SidebarSectionDocker)
+	}
+	return res
 }
 
 // loadPinned loads the pins and splits them into local directories and remote locations
@@ -150,6 +153,7 @@ func formDirctorySlice(homeDirectories []directory, pinnedDirectories []director
 	totalCapacity := len(homeDirectories) + len(pinnedDirectories) + len(remoteDirectories) +
 		len(diskDirectories) + directoryCapacityForDividers
 	directories := make([]directory, 0, totalCapacity)
+	remoteDirectories, dockerDirectories := splitDocker(remoteDirectories)
 
 	for _, section := range sections {
 		switch section {
@@ -159,6 +163,8 @@ func formDirctorySlice(homeDirectories []directory, pinnedDirectories []director
 			directories = appendSection(directories, utils.SidebarSectionPinned, pinnedDividerDir, pinnedDirectories)
 		case utils.SidebarSectionRemote:
 			directories = appendSection(directories, utils.SidebarSectionRemote, remoteDividerDir, remoteDirectories)
+		case utils.SidebarSectionDocker:
+			directories = appendSection(directories, utils.SidebarSectionDocker, dockerDividerDir, dockerDirectories)
 		case utils.SidebarSectionDisks:
 			directories = appendSection(directories, utils.SidebarSectionDisks, diskDividerDir, diskDirectories)
 		}
@@ -166,6 +172,19 @@ func formDirctorySlice(homeDirectories []directory, pinnedDirectories []director
 
 	assignShortcuts(directories)
 	return directories
+}
+
+// splitDocker separates the locations in Docker containers from the other remote locations
+func splitDocker(dirs []directory) ([]directory, []directory) {
+	var others, containers []directory
+	for _, d := range dirs {
+		if h, _, ok := remote.Split(d.Location); ok && h.IsDocker() {
+			containers = append(containers, d)
+		} else {
+			others = append(others, d)
+		}
+	}
+	return others, containers
 }
 
 func appendSection(dirs []directory, sectionName string, divider directory, items []directory) []directory {

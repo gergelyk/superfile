@@ -13,4 +13,7 @@ const (
 	BulkRenameRetryAction
 	SymlinkAction
 	UnpinAction
+	UnmountAction
+	TransferChoiceAction
+	CopyPathAction
 )

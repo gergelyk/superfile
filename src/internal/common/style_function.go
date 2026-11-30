@@ -188,7 +188,7 @@ func GeneratePinnedRenameTextInput(cursorPos int, defaultValue string) textinput
 	ti.SetCursor(cursorPos)
 	ti.Focus()
 	ti.CharLimit = 156
-	ti.SetWidth(Config.SidebarWidth - PanelPadding)
+	ti.SetWidth(BookmarksDialogWidth - BorderPadding - PanelPadding)
 	return ti
 }
 

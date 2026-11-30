@@ -38,13 +38,16 @@ const (
 	// We are modifying them in the code many time. They need to be part of model struct.
 	MinFooterHeight = 6
 	ModalWidth      = 60
-	ModalHeight     = 7
+	// BookmarksDialogWidth is the total width of the bookmarks dialog, with borders
+	BookmarksDialogWidth = 46
+	ModalHeight          = 7
 )
 
 var (
 	SideBarHomeDivider   string
 	SideBarPinnedDivider string
 	SideBarRemoteDivider string
+	SideBarDockerDivider string
 	SideBarDisksDivider  string
 	SideBarNoneText      string
 
@@ -138,6 +141,8 @@ func LoadPrerenderedVariables() {
 		divider,
 	)
 	SideBarRemoteDivider = SidebarTitleStyle.Render(icon.Pinned+icon.Space+"Remotes") +
+		SidebarDividerStyle.Render(divider)
+	SideBarDockerDivider = SidebarTitleStyle.Render(icon.Terminal+icon.Space+"Docker") +
 		SidebarDividerStyle.Render(divider)
 	SideBarDisksDivider = SidebarTitleStyle.Render(icon.Disk+icon.Space+"Disks") + SidebarDividerStyle.Render(divider)
 

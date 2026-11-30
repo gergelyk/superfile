@@ -145,7 +145,7 @@ sidebar_width = 20
 auto_hide_sidebar = false
 
 #-- Sidebar Section Order
-# Order of sidebar sections (valid values: "home", "pinned", "remote", "disks")
+# Order of sidebar sections (valid values: "home", "pinned", "remote", "docker", "disks")
 # Only enabled sections will be displayed. If "remote" is not listed, it is shown right after "pinned"
 sidebar_sections = ["home", "pinned", "disks"]
 

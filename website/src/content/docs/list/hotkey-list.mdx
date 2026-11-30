@@ -28,7 +28,7 @@ These are the default hotkeys and you can [change](/configure/custom-hotkeys) th
 | Open prompt in spf mode                       | `>`                   | `open_spf_prompt`   |
 | Open zoxide navigation modal                  | `z`                   | `open_zoxide`       |
 | Refresh file panels (local and remote)        | `r`                   | `refresh`           |
-| Connect to a remote host over SSH or WebDAV (new panel)| `s`                   | `open_remote`       |
+| Connect to a remote host over SSH or WebDAV (new panel)| `S` (shift+s)         | `open_remote`       |
 
 :::note
 
@@ -47,11 +47,13 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Open directory under cursor in the right panel | `ctrl+right`, `ctrl+l`             | `open_dir_in_right_panel`    |
 | Close the focused file panel                   | `w`                                | `close_file_panel`           |
 | Toggle file preview panel                      | `f`                                | `toggle_file_preview_panel`  |
-| Open sort options menu                         | `o`                                | `open_sort_options_menu`     |
-| Toggle reverse sort                            | `R` (shift+r)                      | `toggle_reverse_sort`        |
+| Open sort options menu                         | `s`                                | `open_sort_options_menu`     |
+| Toggle reverse sort                            | `t`                                | `toggle_reverse_sort`        |
 | Toggle footer                                  | `F` (shift+f)                      | `toggle_footer`              |
 | Focus on the next file panel                   | `tab`, `shift+right`, `L`(shift+l) | `next_file_panel`            |
 | Focus on the previous file panel               | `shift+left`, `H`(shift+h)         | `previous_file_panel`        |
+| Go to panel N (1-9, `0` is the tenth)          | `1`-`9`, `0`                       | fixed                       |
+| Move or copy the items to panel N (`m` moves, `c` copies, `q`/`esc` cancels) | `shift+1`-`shift+9`, `shift+0`     | fixed                       |
 | Focus on the processbar panel                  | `p`                                | `focus_on_process_bar`       |
 | Focus on the sidebar                           | `b`                                | `focus_on_sidebar`           |
 | Focus on the metadata panel                    | `m`                                | `focus_on_metadata`          |
@@ -76,7 +78,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Toggle dot file display                                         | `.`                         | `toggle_dot_file`                                                |
 | Toggle file suffix display                                      | `,`                         | `toggle_suffixes`                                                |
 | Toggle active search bar                                        | `/`                         | `search_bar`                                                     |
-| Pin current folder to sidebar (unpin with delete in sidebar)    | `B`                         | `pinned_directory`                                               |
+| Pin current folder to sidebar (unpin, or unmount a disk, with delete in sidebar)    | `B`                         | `pinned_directory`                                               |
 
 ## File operations
 
@@ -84,24 +86,26 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | --- | --- | --- |
 | Create file or folder (end with / to create a folder) | `ctrl+n` | `file_panel_item_create` |
 | Rename file or folder | `ctrl+r` | `file_panel_item_rename` |
-| Rename dialog with tabs (Tab to switch): change case or use a regular expression, with a preview | `ctrl+t` | `file_panel_item_rename_case` |
+| Rename dialog with tabs (Tab to switch): change case or use a regular expression, with a preview | `R` (shift+r) | `file_panel_item_rename_case` |
 | Copy selected items to the clipboard | `ctrl+c` | `copy_items` |
 | Cut selected items to the clipboard | `ctrl+x` | `cut_items` |
-| Paste clipboard items into the current file panel | `ctrl+v`, `ctrl+w` | `paste_items` |
+| Paste clipboard items into the current file panel | `ctrl+v` | `paste_items` |
 | Create symlinks to items in clipboard | `ctrl+s` | `create_symlink` |
 | Copy selected items to file panel N (1-9, 0 for the 10th) | `1`-`9`, `0` | Not configurable |
 | Move selected items to file panel N (US layout) | `shift+1`-`shift+9`, `shift+0` (`!@#$%^&*()`) | Not configurable |
 | Delete selected items | `ctrl+d`, `delete` | `delete_items` |
 | Permanently delete selected items | `D` (shift+d) | `permanently_delete_items` |
-| Copy current or selected file/directory paths | `ctrl+p` | `copy_path` |
+| Copy current or selected paths to the clipboard, after choosing absolute (`a`), names without suffixes (`n`), full names (`f`) or git-relative (`g`) | `P` (shift+p) | `copy_path` |
 | Copy current working directory | `c` | `copy_present_working_directory` |
 | Extract compressed file | `ctrl+e` | `extract_file` (normal mode) |
 | Zip file or folder to .zip file | `ctrl+z` | `compress_file` (normal mode) |
 | Open file with your default editor | `e` | `open_file_with_editor` (normal mode) |
-| View file in a browser window (text, images, Excalidraw, Mermaid, draw.io) | `f3` | `view_file` (normal mode) |
+| View file in a browser window (text, images, Excalidraw, Mermaid, draw.io) | `f3`, `v` | `view_file` (normal mode) |
+| Open the HTML file under the cursor in the browser, through a local web server (other files: nothing) | `V` | `serve_html` (normal mode) |
 | Open item with an external editor (picker if several) | `E` (shift+e), `f4` | `open_with_editor` (normal mode) |
 | Show a property (file type, permissions, dates, ...) of the items in a column | `\` | `choose_column_property` (normal mode) |
-| Generate a .md5 file or GPG signatures (.asc) of the selected files | `G` | `generate_products` (normal mode) |
-| Generate thumbnails (.thumbs) of the selected images | `T` | `generate_thumbnails` (normal mode) |
+| Generate a .md5 file or GPG signatures (.asc) of the selected files | `ctrl+g` | `generate_products` (normal mode) |
+| Generate thumbnails (.thumbs) of the selected images | `ctrl+t` | `generate_thumbnails` (normal mode) |
 | Verify the .asc signature or the .md5 checksums under the cursor | `g` | `verify_file` (normal mode) |
+| Browse the files of a running Docker container, in a new panel that can be bookmarked | `d` | `open_docker` (normal mode) |
 | Open current directory with default editor | `alt+e` | `open_current_directory_with_editor` (normal mode) |

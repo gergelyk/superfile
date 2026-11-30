@@ -69,7 +69,14 @@ func notify() {
 	})
 }
 
-func sameEntry(a, b cacheEntry) bool {
+// sameEntry compares the data. Data that cannot be compared is considered changed.
+func sameEntry(a, b cacheEntry) (same bool) { //nolint:nonamedreturns // set by recover
+	defer func() {
+		if recover() != nil {
+			same = false
+		}
+	}()
+
 	if (a.err == nil) != (b.err == nil) || (a.info == nil) != (b.info == nil) {
 		return false
 	}
@@ -96,7 +103,7 @@ func cached(key string, load func() cacheEntry) cacheEntry {
 	if ok && time.Since(e.at) < cacheTTL {
 		return e
 	}
-	e = load()
+	e = loadSafely(load)
 	e.at = time.Now()
 	cacheMu.Lock()
 	cache[key] = e
@@ -117,7 +124,7 @@ func peek(key string, load func() cacheEntry) cacheEntry {
 		inflight[key] = true
 		gen := generation
 		go func() {
-			ne := load()
+			ne := loadSafely(load)
 			ne.at = time.Now()
 			cacheMu.Lock()
 			if gen != generation {
@@ -139,6 +146,16 @@ func peek(key string, load func() cacheEntry) cacheEntry {
 		return e
 	}
 	return cacheEntry{err: ErrLoading}
+}
+
+// loadSafely turns a panic of a client library into an error, as nothing waits for this goroutine
+func loadSafely(load func() cacheEntry) (e cacheEntry) { //nolint:nonamedreturns // set by recover
+	defer func() {
+		if r := recover(); r != nil {
+			e = cacheEntry{err: fmt.Errorf("remote client failure: %v", r)}
+		}
+	}()
+	return load()
 }
 
 // Invalidate marks all cached data as stale. It is still shown until the fresh data arrives.
@@ -300,7 +317,11 @@ func loadStat(h Host, rel string, nofollow bool) cacheEntry {
 	} else {
 		info, err = c.Stat(rel)
 	}
-	return cacheEntry{info: info, err: wrapErr(h, err)}
+	if err != nil {
+		// Some clients return a nil pointer wrapped in a non-nil interface
+		return cacheEntry{err: wrapErr(h, err)}
+	}
+	return cacheEntry{info: info}
 }
 
 // Exists tells whether something exists at the remote path
@@ -315,7 +336,7 @@ func Home(h Host) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if h.IsWebDAV() {
+	if h.IsWebDAV() || h.IsDocker() {
 		return h.Path("/"), nil
 	}
 	home, err := c.RealPath(".")
