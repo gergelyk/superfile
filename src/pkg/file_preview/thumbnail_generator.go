@@ -150,11 +150,29 @@ type ThumbnailGenerator struct {
 	generators     []thumbnailGeneratorInterface
 }
 
+var (
+	tempDirsMu sync.Mutex //nolint:gochecknoglobals // shared app state
+	tempDirs   []string   //nolint:gochecknoglobals // shared app state
+)
+
+// CleanUpAll removes the temporary directories of all the generators, also those not cleaned up yet
+func CleanUpAll() {
+	tempDirsMu.Lock()
+	defer tempDirsMu.Unlock()
+	for _, d := range tempDirs {
+		_ = os.RemoveAll(d)
+	}
+	tempDirs = nil
+}
+
 func NewThumbnailGenerator() (*ThumbnailGenerator, error) {
 	tmp, err := os.MkdirTemp("", "superfiles-*")
 	if err != nil {
 		return nil, err
 	}
+	tempDirsMu.Lock()
+	tempDirs = append(tempDirs, tmp)
+	tempDirsMu.Unlock()
 
 	generators := []thumbnailGeneratorInterface{}
 

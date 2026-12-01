@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/rwcarlsen/goexif/exif"
 
@@ -63,13 +64,47 @@ func (m *Model) renderWebDAVPreview(r *rendering.Renderer, itemPath string, info
 	return m.renderTextPreview(r, head, width, height), kittyClear
 }
 
+var (
+	davRootMu sync.Mutex //nolint:gochecknoglobals // shared app state
+	davRoot   string     //nolint:gochecknoglobals // shared app state
+)
+
+// davPreviewRoot returns the private directory of this process for the cached remote previews
+func davPreviewRoot() (string, error) {
+	davRootMu.Lock()
+	defer davRootMu.Unlock()
+	if davRoot == "" {
+		dir, err := os.MkdirTemp("", "spf-davprev-")
+		if err != nil {
+			return "", err
+		}
+		davRoot = dir
+	}
+	return davRoot, nil
+}
+
+// CleanUpDavCache removes the cached remote previews
+func CleanUpDavCache() {
+	davRootMu.Lock()
+	root := davRoot
+	davRoot = ""
+	davRootMu.Unlock()
+	if root != "" {
+		_ = os.RemoveAll(root)
+	}
+}
+
 // cachedPreviewFile keeps the bytes that load returns in a temporary file, so that the same remote file is
 // requested once. The name of the file keeps the extension of the original, for syntax highlighting.
 func cachedPreviewFile(p string, info fs.FileInfo, suffix string, load func(string) ([]byte, error)) (string, error) {
 	sum := sha256.Sum256([]byte(p + "|" + info.ModTime().String() + "|" + strconv.FormatInt(info.Size(), 10)))
-	dir := filepath.Join(os.TempDir(), "spf-davprev-"+hex.EncodeToString(sum[:8]))
+	root, err := davPreviewRoot()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, hex.EncodeToString(sum[:8]))
 	target := filepath.Join(dir, filepath.Base(p)+suffix)
-	if _, err := os.Stat(target); err == nil {
+	if _, statErr := os.Stat(target); statErr == nil {
 		return target, nil
 	}
 	data, err := load(p)

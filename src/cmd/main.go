@@ -9,10 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	filepreview "github.com/yorukot/superfile/src/pkg/file_preview"
 
+	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/metadata"
@@ -133,10 +136,27 @@ func Run(content embed.FS) {
 		Action: spfAppAction,
 	}
 
-	err := app.Run(context.Background(), os.Args)
-	if err != nil {
+	defer setupTempCleanup()()
+	if err := app.Run(context.Background(), os.Args); err != nil {
 		utils.PrintlnAndExit(err)
 	}
+}
+
+// setupTempCleanup makes the temporary files go away on every exit: normal, error, panic or hangup.
+// The returned function has to be deferred.
+func setupTempCleanup() func() {
+	utils.AtExit(filepreview.CleanUpAll)
+	utils.AtExit(preview.CleanUpDavCache)
+	utils.AtExit(remote.CleanUp)
+	utils.AtExit(archive.CleanUp)
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	go func() {
+		<-hup
+		utils.RunAtExit()
+		os.Exit(1)
+	}()
+	return utils.RunAtExit
 }
 
 func noCdFlag() *cli.BoolFlag {
