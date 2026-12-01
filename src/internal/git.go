@@ -613,7 +613,8 @@ func (m *model) gitBranchFilterKey(msg string) bool {
 	switch {
 	case !m.gitBranchSearching && msg == "/":
 		m.gitBranchSearching = true
-	case m.gitBranchSearching && slices.Contains(common.Hotkeys.CancelTyping, msg):
+	case m.gitBranchSearching && (slices.Contains(common.Hotkeys.CancelTyping, msg) ||
+		slices.Contains(common.Hotkeys.Confirm, msg)):
 		m.gitBranchSearching = false
 	case !m.gitBranchSearching:
 		return false

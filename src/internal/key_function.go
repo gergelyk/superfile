@@ -624,6 +624,13 @@ func (m *model) editorPickerKey(msg string) tea.Cmd {
 		return nil
 	}
 	switch {
+	case (m.pickerPurpose == pickBranch || m.pickerPurpose == pickLog) && slices.Contains(common.Hotkeys.ListJumpUp, msg):
+		m.editorPicker.Cursor = max(m.editorPicker.Cursor-common.Config.JumpScrollSize, 0)
+	case (m.pickerPurpose == pickBranch || m.pickerPurpose == pickLog) && slices.Contains(common.Hotkeys.ListJumpDown, msg):
+		m.editorPicker.Cursor = max(
+			min(m.editorPicker.Cursor+common.Config.JumpScrollSize, len(m.editorPicker.Items)-1),
+			0,
+		)
 	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg),
 		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg),
 		slices.Contains(common.Hotkeys.OpenDocker, msg):

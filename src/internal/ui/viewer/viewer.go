@@ -696,7 +696,7 @@ const transferDialog = n => {
   };
   addEventListener('keydown', onKey, true);
 };
-addEventListener('keydown', e => {
+const onKey = e => {
   if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const d = {ArrowUp: -1, ArrowDown: 1}[e.key];
   if (d === undefined && e.key !== ' ') return;
@@ -919,17 +919,27 @@ const render = async () => {
       'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}';
     const y = frame.contentWindow ? frame.contentWindow.scrollY : 0;
     frame.srcdoc = '<style>' + css + '</style>' + marked.parse(text, { breaks });
-    frame.onload = () => frame.contentWindow.scrollTo(0, y);
+    frame.onload = () => {
+      frame.contentWindow.scrollTo(0, y);
+      frame.contentWindow.addEventListener('keydown', onKey);
+    };
   } catch (e) {
     frame.srcdoc = '<pre>Cannot render Markdown: ' + String(e).replace(/</g, '&lt;') + '</pre>';
   }
 };
-addEventListener('keydown', e => {
-  if (e.target instanceof HTMLInputElement || (e.key !== 'n' && e.key !== 'm') || e.ctrlKey || e.metaKey || e.altKey) return;
+const onKey = e => {
+  if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'j' || e.key === 'k') {
+    e.preventDefault();
+    if (frame.contentWindow) frame.contentWindow.scrollBy(0, e.key === 'j' ? 60 : -60);
+    return;
+  }
+  if (e.key !== 'n' && e.key !== 'm') return;
   e.preventDefault();
   if (e.key === 'n') breaks = !breaks; else mono = !mono;
   render();
-});
+};
+addEventListener('keydown', onKey);
 render();
 </script>`
 
