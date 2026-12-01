@@ -86,9 +86,6 @@ func (m *model) typineModalRender() string {
 	if m.typingModal.pinLocation != "" {
 		confirmLabel = "Pin"
 	}
-	if m.typingModal.zipSources != nil {
-		confirmLabel = "Zip"
-	}
 	if m.typingModal.md5Sources != nil {
 		confirmLabel = "Generate"
 	}
@@ -101,23 +98,9 @@ func (m *model) typineModalRender() string {
 		lipgloss.NewStyle().Background(common.ModalBGColor).Render("           ") +
 		cancel
 
-	checkbox, height := "", common.ModalHeight
-	if m.typingModal.zipSources != nil {
-		box := "[ ]"
-		if m.typingModal.zipTopDir {
-			box = "[x]"
-		}
-		style := common.ModalStyle
-		if m.typingModal.topDirFocused {
-			style = common.ModalTitleStyle
-		}
-		checkbox = leftAligned(style.Render(box+" Create top directory")) + "\n"
-		height++
-	}
-
 	// TODO : Move this all to rendering package to avoid specifying newlines manually
-	return common.ModalBorderStyle(height, common.ModalWidth).
-		Render(fileLocation + "\n" + leftAligned(m.typingModalInputView()) + "\n" + checkbox + errLine + "\n" + tip)
+	return common.ModalBorderStyle(common.ModalHeight, common.ModalWidth).
+		Render(fileLocation + "\n" + leftAligned(m.typingModalInputView()) + "\n" + errLine + "\n" + tip)
 }
 
 func (m *model) introduceModalRender() string {
@@ -156,7 +139,7 @@ func (m *model) zoxideModalRender() string {
 // typingModalInputView draws the input, with the selected part of the name highlighted
 func (m *model) typingModalInputView() string {
 	if !m.typingModal.nameSelected {
-		return m.typingModal.textInput.View()
+		return common.ViewInput(m.typingModal.textInput)
 	}
 	inputStyle := common.ModalInputStyle(true)
 	runes := []rune(m.typingModal.textInput.Value())

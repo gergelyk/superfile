@@ -2,11 +2,12 @@ package processbar
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
-	"charm.land/bubbles/v2/progress"
+	"github.com/yorukot/superfile/src/internal/remote"
+
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/yorukot/superfile/src/config/icon"
 	"github.com/yorukot/superfile/src/internal/common"
@@ -22,11 +23,14 @@ type Process struct {
 	// change via helper functions and ask for the  errorMsg
 	ErrorMsg  string
 	Operation OperationType
-	Progress  progress.Model
 	State     ProcessState
 	Total     int
 	Done      int
 	DoneTime  time.Time
+	StartTime time.Time
+	// Full paths shown in the details. Dest is empty for operations without a destination.
+	Sources []string
+	Dest    string
 }
 
 type FileListProcessor func(items []string) (Process, []string)
@@ -34,20 +38,14 @@ type ProcessFinalizer func(state ProcessState, reqID int) tea.Msg
 type ProcessRunner func(processor FileListProcessor, finalizer ProcessFinalizer, items []string, reqID int) tea.Msg
 
 func NewProcess(id string, currentFile string, operation OperationType, total int) Process {
-	prog := progress.New(
-		progress.WithColors(
-			lipgloss.Color(common.Theme.GradientColor[0]),
-			lipgloss.Color(common.Theme.GradientColor[1])),
-		progress.WithScaled(true))
-	prog.PercentageStyle = common.FooterStyle
 	return Process{
 		ID:          id,
 		CurrentFile: currentFile,
 		Operation:   operation,
-		Progress:    prog,
 		State:       InOperation,
 		Total:       total,
 		Done:        0,
+		StartTime:   time.Now(),
 	}
 }
 
@@ -67,7 +65,7 @@ func (p ProcessState) Icon() string {
 	case Failed:
 		return common.ProcessErrorStyle.Render(icon.Warn)
 	case Successful:
-		return common.ProcessSuccessfulStyle.Render(icon.Done)
+		return common.ProcessSuccessfulStyle.Bold(true).Render(icon.Done)
 	case InOperation:
 		return common.ProcessInOperationStyle.Render(icon.InOperation)
 	case Cancelled:
@@ -77,25 +75,84 @@ func (p ProcessState) Icon() string {
 	}
 }
 
-// GetDisplayName returns the appropriate display name for the process
+// GetDisplayName returns the one line description of the process: "HH:MM:SS <icon> <action>: <item>"
 func (p *Process) GetDisplayName() string {
-	return p.Operation.GetIcon() + icon.Space + p.displayNameWithoutIcon()
+	return p.StartTime.Format(time.TimeOnly) + " " + p.Operation.GetIcon() + icon.Space + p.displayNameWithoutIcon()
+}
+
+// Percent returns how much of the process is done, 0-100
+func (p *Process) Percent() int {
+	if p.State == Successful {
+		return percentMax
+	}
+	if p.Total <= 0 {
+		return 0
+	}
+	return min(percentMax, p.Done*percentMax/p.Total)
+}
+
+const percentMax = 100
+
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func (p *Process) displayNameWithoutIcon() string {
-	if p.State == Cancelled {
-		return p.Operation.GetVerb() + " cancelled : " + p.ErrorMsg
+	switch p.State {
+	case Cancelled:
+		return p.Operation.GetName() + " cancelled: " + oneLine(p.ErrorMsg)
+	case Failed:
+		return p.Operation.GetName() + " failed: " + oneLine(p.ErrorMsg)
+	case InOperation:
+		return p.Operation.GetVerb() + ": " + p.CurrentFile
+	case Successful:
 	}
-	if p.State == Failed {
-		return p.Operation.GetVerb() + " failed : " + p.ErrorMsg
-	}
-
-	if p.State == InOperation {
-		return p.Operation.GetVerb() + " " + p.CurrentFile
-	}
-
 	if p.Total > 1 {
-		return fmt.Sprintf("%s %d files", p.Operation.GetPastVerb(), p.Total)
+		return fmt.Sprintf("%s: %d files", p.Operation.GetPastVerb(), p.Total)
 	}
-	return p.Operation.GetPastVerb() + " " + p.CurrentFile
+	return p.Operation.GetPastVerb() + ": " + p.CurrentFile
+}
+
+func (s ProcessState) String() string {
+	switch s {
+	case InOperation:
+		return "Running"
+	case Successful:
+		return "Done"
+	case Failed:
+		return "Failed"
+	case Cancelled:
+		return "Cancelled"
+	}
+	return ""
+}
+
+// Details describes the process with full paths, for the details dialog
+func (p *Process) Details() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Operation: %s\n", p.Operation.GetName())
+	fmt.Fprintf(&b, "State: %s\n", p.State)
+	fmt.Fprintf(&b, "Started: %s\n", p.StartTime.Format(time.DateTime))
+	if !p.DoneTime.IsZero() {
+		fmt.Fprintf(&b, "Finished: %s (%s)\n", p.DoneTime.Format(time.DateTime),
+			p.DoneTime.Sub(p.StartTime).Round(time.Millisecond))
+	}
+	fmt.Fprintf(&b, "Files: %d of %d\n", p.Done, p.Total)
+	if len(p.Sources) > 0 {
+		b.WriteString("\nFrom:\n")
+		for i, s := range p.Sources {
+			if i == maxDetailSources {
+				fmt.Fprintf(&b, "... and %d more\n", len(p.Sources)-i)
+				break
+			}
+			b.WriteString(remote.Label(s) + "\n")
+		}
+	}
+	if p.Dest != "" {
+		b.WriteString("\nTo:\n" + remote.Label(p.Dest) + "\n")
+	}
+	if p.ErrorMsg != "" {
+		b.WriteString("\nMessage:\n" + p.ErrorMsg + "\n")
+	}
+	return b.String()
 }

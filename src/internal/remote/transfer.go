@@ -3,6 +3,7 @@ package remote
 import (
 	"crypto/sha1" //nolint:gosec // only used to name temp directories
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -93,12 +94,20 @@ func RemoveAny(p string) error {
 
 // Copy copies the file or directory src to dst. Each of them can be local or remote.
 // onFile is called after every copied file.
-func Copy(src, dst string, onFile func(name string)) error {
+// cancelled is polled between files and while copying data, and can be nil. When it returns true the copy
+// stops with ErrCancelled and the incomplete destination file is removed.
+func Copy(src, dst string, onFile func(name string), cancelled func() bool) error {
 	defer invalidate()
-	return copyTree(src, dst, onFile)
+	return copyTree(src, dst, onFile, cancelled)
 }
 
-func copyTree(src, dst string, onFile func(name string)) error {
+// ErrCancelled is returned when the cancelled function reports true
+var ErrCancelled = errors.New("operation cancelled")
+
+func copyTree(src, dst string, onFile func(name string), cancelled func() bool) error {
+	if cancelled != nil && cancelled() {
+		return ErrCancelled
+	}
 	info, err := statAny(src, true)
 	if err != nil {
 		return fmt.Errorf("failed to stat source: %w", err)
@@ -120,13 +129,13 @@ func copyTree(src, dst string, onFile func(name string)) error {
 		}
 		for _, entry := range entries {
 			name := entry.Name()
-			if err = copyTree(joinAny(src, name), joinAny(dst, name), onFile); err != nil {
+			if err = copyTree(joinAny(src, name), joinAny(dst, name), onFile, cancelled); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err = copyFile(src, dst, info.Mode().Perm()); err != nil {
+	if err = copyFile(src, dst, info.Mode().Perm(), cancelled); err != nil {
 		return err
 	}
 	if onFile != nil {
@@ -139,7 +148,21 @@ func joinAny(dir, name string) string {
 	return filepath.Join(dir, name)
 }
 
-func copyFile(src, dst string, mode os.FileMode) error {
+// cancelReader fails the read once cancelled reports true
+type cancelReader struct {
+	io.Reader
+
+	cancelled func() bool
+}
+
+func (c cancelReader) Read(b []byte) (int, error) {
+	if c.cancelled() {
+		return 0, ErrCancelled
+	}
+	return c.Reader.Read(b)
+}
+
+func copyFile(src, dst string, mode os.FileMode, cancelled func() bool) error {
 	in, err := openAny(src)
 	if err != nil {
 		return fmt.Errorf("failed to open source file: %w", err)
@@ -149,8 +172,16 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	if err != nil {
 		return fmt.Errorf("failed to create destination file: %w", err)
 	}
-	if _, err = io.Copy(out, in); err != nil {
+	var reader io.Reader = in
+	if cancelled != nil {
+		reader = cancelReader{Reader: in, cancelled: cancelled}
+	}
+	if _, err = io.Copy(out, reader); err != nil {
 		_ = out.Close()
+		if errors.Is(err, ErrCancelled) {
+			_ = RemoveAny(dst)
+			return ErrCancelled
+		}
 		return fmt.Errorf("failed to copy file contents: %w", err)
 	}
 	if err = out.Close(); err != nil {
@@ -160,7 +191,7 @@ func copyFile(src, dst string, mode os.FileMode) error {
 }
 
 // Move moves src to dst. Each of them can be local or remote.
-func Move(src, dst string, onFile func(name string)) error {
+func Move(src, dst string, onFile func(name string), cancelled func() bool) error {
 	srcHost, _, srcRemote := Split(src)
 	dstHost, _, dstRemote := Split(dst)
 	if srcRemote && dstRemote && srcHost == dstHost {
@@ -169,7 +200,7 @@ func Move(src, dst string, onFile func(name string)) error {
 		}
 		// Renaming can fail on special cases, fall back to copying
 	}
-	if err := Copy(src, dst, onFile); err != nil {
+	if err := Copy(src, dst, onFile, cancelled); err != nil {
 		return err
 	}
 	if err := RemoveAny(src); err != nil {
@@ -230,7 +261,7 @@ func Materialize(p string) (string, error) {
 	}
 	_, rel, _ := Split(p)
 	local := filepath.Join(dir, path.Base(rel))
-	if err := Copy(p, local, nil); err != nil {
+	if err := Copy(p, local, nil, nil); err != nil {
 		return "", err
 	}
 	info, err := os.Stat(local)
@@ -259,7 +290,7 @@ func PushIfChanged(local string) (bool, error) {
 	if info.Size() == d.size && info.ModTime().UnixNano() == d.mod {
 		return false, nil
 	}
-	if err = Copy(local, d.remote, nil); err != nil {
+	if err = Copy(local, d.remote, nil, nil); err != nil {
 		return false, err
 	}
 	downloadsMu.Lock()

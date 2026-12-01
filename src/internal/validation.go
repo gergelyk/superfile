@@ -268,7 +268,7 @@ func (m *model) validateComponentRender() error {
 			return fmt.Errorf("metadata render validation failed: %w", err)
 		}
 		if err := validateRender(
-			m.clipboard.Render(),
+			m.clipboard.Render(false),
 			m.clipboard.GetHeight(),
 			m.clipboard.GetWidth(),
 			true,

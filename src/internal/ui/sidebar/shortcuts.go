@@ -16,7 +16,7 @@ func SidebarKeys() []string {
 	var keys []string
 	for _, list := range [][]string{
 		h.ListUp, h.ListDown, h.PageUp, h.PageDown, h.ListJumpUp, h.ListJumpDown,
-		h.NextFilePanel, h.Confirm, h.FilePanelItemRename, h.DeleteItems, h.SearchBar,
+		h.NextFilePanel, h.Confirm, h.FilePanelItemRename, h.DeleteItems, h.ParentDirectory,
 	} {
 		keys = append(keys, list...)
 	}
@@ -69,7 +69,6 @@ func (s *Model) SelectShortcut(key string) bool {
 	for i, d := range s.directories {
 		if d.Shortcut == key {
 			s.cursor = i
-			s.updateRenderIndex()
 			return true
 		}
 	}

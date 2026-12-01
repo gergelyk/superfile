@@ -26,10 +26,8 @@ func (m *model) pinnedDirectory() {
 	}
 	m.typingModal.location = loc
 	m.typingModal.pinLocation = loc
-	m.typingModal.zipSources = nil
 	m.typingModal.open = true
 	m.typingModal.err = ""
-	m.typingModal.topDirFocused = false
 	m.typingModal.textInput = common.GenerateNewFileTextInput()
 	m.typingModal.textInput.Placeholder = "name of the bookmark"
 	m.typingModal.textInput.SetValue(name)
@@ -100,6 +98,13 @@ func (m *model) focusOnMetadata() tea.Cmd {
 	return cmd
 }
 
+// focusOnClipboard focuses the clipboard pane
+func (m *model) focusOnClipboard() tea.Cmd {
+	cmd := m.peekFooter()
+	m.setRegionFocus(clipboardFocus)
+	return cmd
+}
+
 // peekFooter shows a hidden footer, until the focus leaves it. It does not change the saved setting.
 func (m *model) peekFooter() tea.Cmd {
 	if m.toggleFooter {
@@ -113,7 +118,8 @@ func (m *model) peekFooter() tea.Cmd {
 
 // endFooterPeek hides the footer shown by peekFooter once the focus is outside of it
 func (m *model) endFooterPeek() tea.Cmd {
-	if !m.footerPeek || m.focusPanel == processBarFocus || m.focusPanel == metadataFocus {
+	if !m.footerPeek || m.focusPanel == processBarFocus || m.focusPanel == metadataFocus ||
+		m.focusPanel == clipboardFocus {
 		return nil
 	}
 	m.footerPeek = false
@@ -159,6 +165,8 @@ func (m *model) focusFooterAt(x int) {
 		m.setRegionFocus(processBarFocus)
 	case x < processBarEnd+m.fileMetaData.GetWidth():
 		m.setRegionFocus(metadataFocus)
+	default:
+		m.setRegionFocus(clipboardFocus)
 	}
 }
 
@@ -171,7 +179,8 @@ func (m *model) setRegionFocus(region focusPanelType) {
 func (m *model) anyModalOpen() bool {
 	return m.spfError.IsOpen() || m.helpMenu.IsOpen() || m.promptModal.IsOpen() ||
 		m.zoxideModal.IsOpen() || m.editorPicker.IsOpen() || m.sortModal.IsOpen() ||
-		m.notifyModel.IsOpen() || m.typingModal.open || m.regexRename != nil
+		m.notifyModel.IsOpen() || m.typingModal.open || m.regexRename != nil ||
+		m.compress != nil || m.passwordPrompt != nil
 }
 
 // sidebarKey handles the keys while the bookmarks pane is focused. All the other keys are inactive.
@@ -191,6 +200,10 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		m.sidebarModel.JumpDown()
 	case msg == "tab", msg == "esc": //nolint:goconst // key name literal
 		m.focusOnSideBar()
+	case slices.Contains(common.Hotkeys.ParentDirectory, msg) && msg != "backspace":
+		m.sidebarModel.SwitchColumn(0)
+	case slices.Contains(common.Hotkeys.Confirm, msg) && msg != "enter" && m.sidebarModel.SwitchColumn(1):
+		// right and l first move to the column on the right
 	case slices.Contains(common.Hotkeys.Confirm, msg):
 		return m.sidebarSelectDirectory()
 	case slices.Contains(common.Hotkeys.FilePanelItemRename, msg):
@@ -203,8 +216,6 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		} else {
 			m.askUnpinSelected()
 		}
-	case slices.Contains(common.Hotkeys.SearchBar, msg):
-		m.sidebarSearchBarFocus()
 	case m.sidebarModel.SelectShortcut(msg):
 		return m.sidebarSelectDirectory()
 	}

@@ -215,14 +215,33 @@ func FormatFileSize(size int64) string {
 }
 
 // FormatFileSizeAligned is like FormatFileSize, but pads the text so that the decimal points
-// and the units line up when the sizes are right-aligned in a column.
+// and the units line up when the sizes are shown in a column.
 func FormatFileSizeAligned(size int64) string {
-	number, unit, _ := strings.Cut(FormatFileSize(size), " ")
+	return PadSizeNumber(FormatFileSize(size), sizeNumberWidth)
+}
+
+// PadSizeNumber pads a formatted size so that its number is width characters wide, with the decimal
+// point at a fixed position, and its unit is sizeUnitWidth characters wide.
+func PadSizeNumber(formatted string, width int) string {
+	number, unit, _ := strings.Cut(formatted, " ")
 	if !strings.Contains(number, ".") {
 		number += "   "
 	}
+	number = strings.Repeat(" ", max(0, width-len(number))) + number
 	return number + " " + unit + strings.Repeat(" ", max(0, sizeUnitWidth-len(unit)))
 }
+
+// SizeNumberWidth returns the width of the number part of a formatted size, including the decimals
+func SizeNumberWidth(formatted string) int {
+	number, _, _ := strings.Cut(formatted, " ")
+	if !strings.Contains(number, ".") {
+		return len(number) + len("   ")
+	}
+	return len(number)
+}
+
+// sizeNumberWidth fits the largest number, like 1023.99
+const sizeNumberWidth = 7
 
 const sizeUnitWidth = 3
 

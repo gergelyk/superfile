@@ -8,14 +8,9 @@ import (
 )
 
 func Test_cntRenderableProcess(t *testing.T) {
-	assert.Equal(t, 1, cntRenderableProcess(4))
-	assert.Equal(t, 2, cntRenderableProcess(5))
-	assert.Equal(t, 2, cntRenderableProcess(6))
-	assert.Equal(t, 2, cntRenderableProcess(7))
-	assert.Equal(t, 3, cntRenderableProcess(8))
-	assert.Equal(t, 3, cntRenderableProcess(9))
-	assert.Equal(t, 3, cntRenderableProcess(10))
-	assert.Equal(t, 4, cntRenderableProcess(11))
+	assert.Equal(t, 1, cntRenderableProcess(1))
+	assert.Equal(t, 4, cntRenderableProcess(4))
+	assert.Equal(t, 9, cntRenderableProcess(9))
 }
 
 func genProcessBarModel(count int, cursor int, render int, viewHeight int) Model {
@@ -85,7 +80,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       true,
 			expectedCursor: 0,
 			expectedRender: 0,
-			footerHeight:   8,
+			footerHeight:   3,
 		},
 		{
 			name:           "Down at the process causing render index to move",
@@ -95,7 +90,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       true,
 			expectedCursor: 4,
 			expectedRender: 1,
-			footerHeight:   11, // Can hold 4 processes
+			footerHeight:   4, // Can hold 4 processes
 		},
 		{
 			name:           "Basic up movement 1",
@@ -115,7 +110,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       false,
 			expectedCursor: 9,
 			expectedRender: 6, // 10 processes , 4 renderable
-			footerHeight:   11,
+			footerHeight:   4,
 		},
 		{
 			name:           "Up causes render index decrement",
@@ -125,7 +120,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       false,
 			expectedCursor: 2,
 			expectedRender: 2, // Cursor moved above render start
-			footerHeight:   8, // Renders 3 processes
+			footerHeight:   3, // Renders 3 processes
 		},
 		{
 			name:           "Up on short list wraps correctly",
@@ -145,7 +140,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       false,
 			expectedCursor: 4,
 			expectedRender: 3, // Remain in render window
-			footerHeight:   11,
+			footerHeight:   4,
 		},
 		{
 			name:           "Up with minimal footer height",
@@ -155,7 +150,7 @@ func Test_processBarModelUpDown(t *testing.T) {
 			listDown:       false,
 			expectedCursor: 4,
 			expectedRender: 3,
-			footerHeight:   5,
+			footerHeight:   2,
 		},
 	}
 

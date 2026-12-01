@@ -9,18 +9,17 @@ import (
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
-func defaultTestModel(cursor int, renderIndex int, height int,
+func defaultTestModel(cursor int,
 	cntHome int, cntPinned int, cntDisk int) Model {
-	return testModel(cursor, renderIndex, height, defaultSectionSlice,
+	return testModel(cursor, 10, defaultSectionSlice,
 		formDirctorySlice(dirSlice(cntHome), dirSlice(cntPinned), nil, dirSlice(cntDisk), defaultSectionSlice))
 }
 
-func testModel(cursor int, renderIndex int, height int, sections []string,
+func testModel(cursor int, height int, sections []string,
 	directories []directory) Model {
 	return Model{
 		directories: directories,
 		cursor:      cursor,
-		renderIndex: renderIndex,
 		height:      height,
 		sections:    sections,
 	}
@@ -47,17 +46,17 @@ func Test_noActualDir(t *testing.T) {
 		},
 		{
 			"Empty sidebar should have no actual directories",
-			defaultTestModel(0, 0, 10, 0, 0, 0),
+			defaultTestModel(0, 0, 0, 0),
 			true,
 		},
 		{
 			"Non-Empty Sidebar with only pinned directories",
-			defaultTestModel(0, 0, 10, 0, 10, 0),
+			defaultTestModel(0, 0, 10, 0),
 			false,
 		},
 		{
 			"Non-Empty Sidebar with all directories",
-			defaultTestModel(0, 0, 10, 10, 10, 10),
+			defaultTestModel(0, 10, 10, 10),
 			false,
 		},
 	}
@@ -81,17 +80,17 @@ func Test_isCursorInvalid(t *testing.T) {
 		},
 		{
 			"Cursor after all directories",
-			defaultTestModel(32, 0, 10, 10, 10, 10),
+			defaultTestModel(33, 10, 10, 10),
 			true,
 		},
 		{
 			"Curson points to pinned divider",
-			defaultTestModel(10, 0, 10, 10, 10, 10),
+			defaultTestModel(11, 10, 10, 10),
 			true,
 		},
 		{
 			"Non-Empty Sidebar with all directories",
-			defaultTestModel(5, 0, 10, 10, 10, 10),
+			defaultTestModel(5, 10, 10, 10),
 			false,
 		},
 	}
@@ -111,22 +110,22 @@ func Test_resetCursor(t *testing.T) {
 	}{
 		{
 			name:              "Only Pinned directories",
-			curSideBar:        defaultTestModel(0, 0, 10, 0, 10, 0),
-			expectedCursorPos: 0, // First pinned (no divider)
+			curSideBar:        defaultTestModel(0, 0, 10, 0),
+			expectedCursorPos: 1, // After the divider
 		},
 		{
 			name:              "All kind of directories",
-			curSideBar:        defaultTestModel(0, 0, 10, 10, 10, 10),
-			expectedCursorPos: 0, // First home (no divider)
+			curSideBar:        defaultTestModel(0, 10, 10, 10),
+			expectedCursorPos: 1, // After the divider
 		},
 		{
 			name:              "Only Disk",
-			curSideBar:        defaultTestModel(0, 0, 10, 0, 0, 10),
-			expectedCursorPos: 0, // First disk (no divider)
+			curSideBar:        defaultTestModel(0, 0, 0, 10),
+			expectedCursorPos: 1, // After the divider
 		},
 		{
 			name:              "Empty Sidebar",
-			curSideBar:        defaultTestModel(0, 0, 10, 0, 0, 0),
+			curSideBar:        defaultTestModel(0, 0, 0, 0),
 			expectedCursorPos: 0, // Empty sidebar, cursor should reset to 0
 		},
 	}
@@ -153,7 +152,7 @@ func TestSidebarSectionsVisibility(t *testing.T) {
 			name:        "Only one section (pinned)",
 			sections:    []string{utils.SidebarSectionPinned},
 			pinnedDirs:  5,
-			expectedLen: 5, // no divider for first section
+			expectedLen: 6, // divider + 5
 		},
 		{
 			name:        "No sections",
@@ -161,19 +160,19 @@ func TestSidebarSectionsVisibility(t *testing.T) {
 			expectedLen: 0,
 		},
 		{
-			name:          "Home section as first item should NOT have divider",
+			name:          "Every section has a divider",
 			sections:      []string{utils.SidebarSectionHome, utils.SidebarSectionPinned},
 			homeDirs:      1,
 			pinnedDirs:    1,
-			expectedLen:   3, // 1 home + pinned div + 1 pinned
-			expectHomeDiv: false,
+			expectedLen:   4, // 2 dividers + 2 directories
+			expectHomeDiv: true,
 		},
 		{
 			name:          "Reordered sections (pinned, home)",
 			sections:      []string{utils.SidebarSectionPinned, utils.SidebarSectionHome},
 			homeDirs:      3,
 			pinnedDirs:    3,
-			expectedLen:   3 + 1 + 3, // 3 pinned + home divider + 3 home
+			expectedLen:   1 + 3 + 1 + 3, // 2 dividers + 6 directories
 			expectHomeDiv: true,
 		},
 	}
@@ -211,8 +210,8 @@ func TestRemoteSectionAfterPinned(t *testing.T) {
 		[]directory{{Location: "/a", Name: "a"}},
 		[]directory{{Location: "/.spf-ssh/u@h:22/x", Name: "u@h:/x"}},
 		nil, withRemoteSection([]string{"home", "pinned", "disks"}))
-	assert.Len(t, dirs, 3)
-	assert.Equal(t, "pinned", dirs[0].Section)
-	assert.Equal(t, "remote", dirs[2].Section)
-	assert.True(t, isPinnedSection(dirs[2].Section))
+	assert.Len(t, dirs, 4)
+	assert.Equal(t, "pinned", dirs[1].Section)
+	assert.Equal(t, "remote", dirs[3].Section)
+	assert.True(t, isPinnedSection(dirs[3].Section))
 }

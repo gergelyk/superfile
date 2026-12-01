@@ -16,32 +16,6 @@ import (
 	"github.com/yorukot/superfile/src/config/icon"
 )
 
-// Fuzzy search function for a list of directories.
-func fuzzySearch(query string, dirs []directory) []directory {
-	if len(dirs) == 0 {
-		return []directory{}
-	}
-
-	var filteredDirs []directory
-
-	// Optimization - This haystack can be kept precomputed based on directories
-	// instead of re computing it in each call
-	haystack := make([]string, len(dirs))
-	dirMap := make(map[string]directory, len(dirs))
-	for i, dir := range dirs {
-		haystack[i] = dir.Name
-		dirMap[dir.Name] = dir
-	}
-
-	for _, match := range utils.FzfSearch(query, haystack) {
-		if d, ok := dirMap[match.Key]; ok {
-			filteredDirs = append(filteredDirs, d)
-		}
-	}
-
-	return filteredDirs
-}
-
 // getDirectories returns the list of directories to display in the sidebar.
 func getDirectories(pinnedMgr *PinnedManager, sections []string) []directory {
 	sections = withRemoteSection(sections)
@@ -133,25 +107,12 @@ func getPinnedDirectoriesWithIcon(pinnedMgr *PinnedManager) []directory {
 	return dirs
 }
 
-// getFilteredDirectories returns a list of directories that match the fuzzy search query across all sections.
-func getFilteredDirectories(query string, pinnedMgr *PinnedManager, sections []string) []directory {
-	sections = withRemoteSection(sections)
-	pinned, remotes := loadPinned(pinnedMgr, sections)
-	return formDirctorySlice(
-		fuzzySearch(query, loadIfEnabled(sections, utils.SidebarSectionHome, getWellKnownDirectories)),
-		fuzzySearch(query, pinned),
-		fuzzySearch(query, remotes),
-		fuzzySearch(query, loadIfEnabled(sections, utils.SidebarSectionDisks, getExternalMediaFolders)),
-		sections,
-	)
-}
-
 // formDirctorySlice assembles the final list of directories for the sidebar based on the configured sections.
-// It ensures that dividers are only added between non-empty sections.
+// Every non-empty section starts with its divider.
 func formDirctorySlice(homeDirectories []directory, pinnedDirectories []directory,
 	remoteDirectories []directory, diskDirectories []directory, sections []string) []directory {
 	totalCapacity := len(homeDirectories) + len(pinnedDirectories) + len(remoteDirectories) +
-		len(diskDirectories) + directoryCapacityForDividers
+		len(diskDirectories) + len(sections)
 	directories := make([]directory, 0, totalCapacity)
 	remoteDirectories, dockerDirectories := splitDocker(remoteDirectories)
 
@@ -192,10 +153,7 @@ func appendSection(dirs []directory, sectionName string, divider directory, item
 		return dirs
 	}
 
-	if len(dirs) > 0 {
-		dirs = append(dirs, divider)
-	}
-
+	dirs = append(dirs, divider)
 	for i := range items {
 		items[i].Section = sectionName
 		dirs = append(dirs, items[i])

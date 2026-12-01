@@ -32,8 +32,7 @@ func (m *Model) GetWidth() int {
 }
 
 func (m *Model) getSortedProcesses() []Process {
-	// save process in the array and sort the process by finished or not,
-	// completion percetage, or finish time
+	// save the processes in an array and sort them by start time
 	// TODO : This is very inefficient and can be improved.
 	// The whole design needs to be changed so that we dont need to recreate the slice
 	// and sort on each render. Idea : Maintain two slices - completed, ongoing
@@ -44,25 +43,12 @@ func (m *Model) getSortedProcesses() []Process {
 	// To make sure its always stored in an order we want. And then iterate in O(n)
 	// in render()
 	processes := m.GetProcessesSlice()
-	// sort by the process
+	// the newest process goes first
 	sort.Slice(processes, func(i, j int) bool {
-		doneI := (processes[i].State == Successful || processes[i].State == Failed)
-		doneJ := (processes[j].State == Successful || processes[j].State == Failed)
-
-		// sort by done or not
-		if doneI != doneJ {
-			return !doneI
+		if !processes[i].StartTime.Equal(processes[j].StartTime) {
+			return processes[i].StartTime.After(processes[j].StartTime)
 		}
-
-		// if both not done
-		if !doneI {
-			completionI := float64(processes[i].Done) / float64(processes[i].Total)
-			completionJ := float64(processes[j].Done) / float64(processes[j].Total)
-			return completionI < completionJ // Those who finish first will be ranked later.
-		}
-
-		// if both done sort by the doneTime
-		return processes[j].DoneTime.Before(processes[i].DoneTime)
+		return processes[i].ID < processes[j].ID
 	})
 
 	return processes

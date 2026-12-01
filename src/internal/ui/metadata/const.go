@@ -18,6 +18,15 @@ const fileCommandTimeout = 2 * time.Second
 const keyName = "Name"
 const keyFileType = "File Type"
 const keySize = "Size"
+
+// Size properties of the file panel column. Plain ones leave directories empty, the others total up their content.
+const (
+	propActualSize    = "Actual size"
+	propDiskSize      = "Size on disk"
+	propActualSizeAll = "Actual size (including dirs)"
+	propDiskSizeAll   = "Size on disk (including dirs)"
+)
+
 const keySelectedSize = "Selected Size"
 const keyDataModified = "Date Modified"
 const keyDataAccessed = "Date Accessed"

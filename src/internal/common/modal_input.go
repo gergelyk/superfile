@@ -53,5 +53,5 @@ func RenderModalInput(in *textinput.Model, focused bool, sel *InputSelection, wi
 		return style.Width(width).Render(RenameSelectionStyle.Render(string(runes[:end])) +
 			style.Render(string(runes[end:])))
 	}
-	return style.Width(width).Render(in.View())
+	return style.Width(width).Render(ViewInput(*in))
 }

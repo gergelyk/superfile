@@ -4,12 +4,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
+	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 )
 
 // copyPathChoiceKey handles the keys of the dialog that asks which form of the paths to copy
@@ -22,7 +24,7 @@ func (m *model) copyPathChoiceKey(msg string) tea.Cmd {
 		form = "names"
 	case msg == "f":
 		form = "full"
-	case msg == "g":
+	case msg == "g" && m.pathsInGitRepo(m.pathsToCopy(m.getFocusedFilePanel())):
 		form = "git"
 	case isCancelKey(msg):
 		m.notifyModel.Close()
@@ -31,15 +33,19 @@ func (m *model) copyPathChoiceKey(msg string) tea.Cmd {
 		return nil
 	}
 	m.notifyModel.Close()
-	panel := m.getFocusedFilePanel()
-	if panel.Empty() {
-		return nil
-	}
-	text := copiedPathsText(strings.Split(m.getSelectedOrFocusedPaths(panel), "\n"), form)
+	text := copiedPathsText(m.pathsToCopy(m.getFocusedFilePanel()), form)
 	if err := m.writeClipboard(text); err != nil {
 		slog.Error("Error while copy path", "error", err)
 	}
 	return nil
+}
+
+// pathsToCopy returns the selected items, or the current directory if nothing is selected
+func (m *model) pathsToCopy(panel *filepanel.Model) []string {
+	if panel.SelectedCount() > 0 {
+		return panel.GetSelectedLocationsSortedAsVisible()
+	}
+	return []string{panel.Location}
 }
 
 // copiedPathsText formats the paths as absolute paths, names, or paths relative to the directory that
@@ -59,6 +65,24 @@ func copiedPathsText(paths []string, form string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// pathsInGitRepo reports whether any of the paths is inside a directory that contains .git
+func (m *model) pathsInGitRepo(paths []string) bool {
+	return slices.ContainsFunc(paths, func(p string) bool {
+		return !remote.IsPath(p) && inGitRepo(p)
+	})
+}
+
+func inGitRepo(p string) bool {
+	for dir := p; ; dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
 }
 
 func nameWithoutSuffix(p string) string {

@@ -126,16 +126,16 @@ func DefaultFooterRenderer(totalHeight int, totalWidth int, focused bool, name s
 	return r
 }
 
-func ProcessBarRenderer(totalHeight int, totalWidth int, processBarFocused bool) *rendering.Renderer {
-	return DefaultFooterRenderer(totalHeight, totalWidth, processBarFocused, "Processes")
+func ProcessBarRenderer(totalHeight int, totalWidth int, processBarFocused bool, title string) *rendering.Renderer {
+	return DefaultFooterRenderer(totalHeight, totalWidth, processBarFocused, title)
 }
 
 func MetadataRenderer(totalHeight int, totalWidth int, metadataFocused bool) *rendering.Renderer {
 	return DefaultFooterRenderer(totalHeight, totalWidth, metadataFocused, "Metadata")
 }
 
-func ClipboardRenderer(totalHeight int, totalWidth int) *rendering.Renderer {
-	return DefaultFooterRenderer(totalHeight, totalWidth, false, "Clipboard")
+func ClipboardRenderer(totalHeight int, totalWidth int, focused bool, title string) *rendering.Renderer {
+	return DefaultFooterRenderer(totalHeight, totalWidth, focused, title)
 }
 
 func DefaultLipglossBorder() lipgloss.Border {

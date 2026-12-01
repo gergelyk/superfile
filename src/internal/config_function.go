@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -163,32 +164,30 @@ type lastPanelsState struct {
 	PreviewOpen *bool    `json:"previewOpen,omitempty"`
 }
 
-// LoadLastSession returns the state saved on last quit. The returned paths start with ""
-// (current working directory) for the new focused panel, followed by the previous
-// session's other panels. paths is nil if no usable panels are saved;
+// LoadLastSession returns the state saved on last quit: the panel locations, the index of
+// the focused panel and whether the preview was open. The focused panel starts in the current
+// working directory (""), unless noCd is set. paths is nil if no usable panels are saved;
 // previewOpen is nil if unknown.
-func LoadLastSession() ([]string, *bool) {
+func LoadLastSession(noCd bool) ([]string, int, *bool) {
 	data, err := os.ReadFile(variable.LastPanelsFile)
 	if err != nil {
-		return nil, nil
+		return nil, 0, nil
 	}
 	var state lastPanelsState
 	if err := json.Unmarshal(data, &state); err != nil {
 		slog.Error("Invalid last panels file", "error", err)
-		return nil, nil
+		return nil, 0, nil
 	}
 	previewOpen := state.PreviewOpen
 	if len(state.Panels) == 0 || len(state.Panels) > common.FilePanelMax ||
 		state.Focused < 0 || state.Focused >= len(state.Panels) {
-		return nil, previewOpen
+		return nil, 0, previewOpen
 	}
-	paths := []string{""}
-	for i, p := range state.Panels {
-		if i != state.Focused {
-			paths = append(paths, p)
-		}
+	paths := slices.Clone(state.Panels)
+	if !noCd {
+		paths[state.Focused] = ""
 	}
-	return paths, previewOpen
+	return paths, state.Focused, previewOpen
 }
 
 // readSuffixMode loads the saved suffix view. Anything unknown means the default one.

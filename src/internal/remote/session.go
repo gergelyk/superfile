@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,13 +23,23 @@ import (
 
 const (
 	dialTimeout = 15 * time.Second
-	sshDirPerm  = 0o700
-	filePerm    = 0o600
+	// handshakeTimeout limits the key exchange and the login
+	handshakeTimeout = 30 * time.Second
+	// keepAliveInterval is how often a live ssh connection is probed, the connection is dropped
+	// when a probe is not answered within keepAliveTimeout
+	keepAliveInterval = 15 * time.Second
+	keepAliveTimeout  = 20 * time.Second
+	// sftpStartTimeout limits the start of the sftp subsystem
+	sftpStartTimeout = 30 * time.Second
+	sshDirPerm       = 0o700
+	filePerm         = 0o600
 )
 
 var (
 	// ErrPasswordRequired means that no key was accepted, and a password is needed
 	ErrPasswordRequired = errors.New("password required")
+	// ErrTimeout means that the server did not answer in time
+	ErrTimeout = errors.New("timed out")
 	// ErrNotConnected means that there is no live connection to the host
 	ErrNotConnected = errors.New("not connected")
 )
@@ -85,7 +97,7 @@ func Connect(h Host, password string) error {
 		HostKeyCallback: hostKey,
 		Timeout:         dialTimeout,
 	}
-	client, err := ssh.Dial("tcp", net.JoinHostPort(h.Addr, strconv.Itoa(h.Port)), cfg)
+	client, err := dialSSH(net.JoinHostPort(h.Addr, strconv.Itoa(h.Port)), cfg)
 	if err != nil {
 		if unknown != nil {
 			return unknown
@@ -95,7 +107,7 @@ func Connect(h Host, password string) error {
 		}
 		return err
 	}
-	sc, err := sftp.NewClient(client)
+	sc, err := newSFTPClient(client)
 	if err != nil {
 		_ = client.Close()
 		return fmt.Errorf("cannot start sftp: %w", err)
@@ -103,8 +115,57 @@ func Connect(h Host, password string) error {
 	mu.Lock()
 	sessions[h] = &session{ssh: client, be: sftpBackend{sc}}
 	mu.Unlock()
+	go watchConnection(h, client)
 	invalidate()
 	return nil
+}
+
+// watchConnection probes the connection, so that a dead network makes pending transfers fail
+// instead of hanging. Once the connection is gone, the session is forgotten.
+func watchConnection(h Host, client *ssh.Client) {
+	done := make(chan struct{})
+	go func() {
+		_ = client.Wait()
+		close(done)
+	}()
+	ticker := time.NewTicker(keepAliveInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			forget(h, client)
+			return
+		case <-ticker.C:
+			reply := make(chan error, 1)
+			go func() {
+				_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
+				reply <- err
+			}()
+			select {
+			case err := <-reply:
+				if err != nil {
+					_ = client.Close()
+				}
+			case <-time.After(keepAliveTimeout):
+				_ = client.Close()
+			case <-done:
+			}
+		}
+	}
+}
+
+// forget removes the session of the host if it still uses the closed client
+func forget(h Host, client *ssh.Client) {
+	mu.Lock()
+	s := sessions[h]
+	if s == nil || s.ssh != client {
+		mu.Unlock()
+		return
+	}
+	delete(sessions, h)
+	mu.Unlock()
+	_ = s.be.Close()
+	invalidate()
 }
 
 // ConnectDAV connects to a WebDAV server. The password is kept in memory for the requests
@@ -123,6 +184,50 @@ func ConnectDAV(h Host, password, p string) error {
 	mu.Unlock()
 	invalidate()
 	return nil
+}
+
+// dialSSH connects and logs in. Unlike ssh.Dial, the timeout covers the whole handshake and not only
+// the TCP connection, so a server that accepts connections but does not answer cannot hang it.
+func dialSSH(addr string, cfg *ssh.ClientConfig) (*ssh.Client, error) {
+	dialer := net.Dialer{Timeout: dialTimeout, KeepAlive: keepAliveInterval}
+	conn, err := dialer.DialContext(context.Background(), "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	if err = conn.SetDeadline(time.Now().Add(handshakeTimeout)); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if err = conn.SetDeadline(time.Time{}); err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	return ssh.NewClient(c, chans, reqs), nil
+}
+
+// newSFTPClient starts the sftp subsystem, giving up after sftpStartTimeout
+func newSFTPClient(client *ssh.Client) (*sftp.Client, error) {
+	type result struct {
+		sc  *sftp.Client
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		sc, err := sftp.NewClient(client)
+		done <- result{sc, err}
+	}()
+	select {
+	case r := <-done:
+		return r.sc, r.err
+	case <-time.After(sftpStartTimeout):
+		_ = client.Close()
+		return nil, fmt.Errorf("%w: no answer in %s", ErrTimeout, sftpStartTimeout)
+	}
 }
 
 func isAuthError(err error) bool {
@@ -194,13 +299,24 @@ func hostKeyCallback(unknown **UnknownHostError) (ssh.HostKeyCallback, error) {
 func authMethods(password string) ([]ssh.AuthMethod, func()) {
 	var methods []ssh.AuthMethod
 	closer := func() {}
+	// Keys of the agent are not tried again from their files, every attempt costs a round trip
+	inAgent := map[string]bool{}
 	if sock := os.Getenv("SSH_AUTH_SOCK"); sock != "" {
 		if conn, err := net.Dial("unix", sock); err == nil { //nolint:gosec,noctx // reviewed
-			methods = append(methods, ssh.PublicKeysCallback(agent.NewClient(conn).Signers))
+			ag := agent.NewClient(conn)
+			methods = append(methods, ssh.PublicKeysCallback(ag.Signers))
 			closer = func() { _ = conn.Close() }
+			if keys, listErr := ag.List(); listErr == nil {
+				for _, k := range keys {
+					inAgent[string(k.Marshal())] = true
+				}
+			}
 		}
 	}
-	if signers := keyFileSigners(); len(signers) > 0 {
+	signers := slices.DeleteFunc(keyFileSigners(), func(s ssh.Signer) bool {
+		return inAgent[string(s.PublicKey().Marshal())]
+	})
+	if len(signers) > 0 {
 		methods = append(methods, ssh.PublicKeys(signers...))
 	}
 	if password != "" {

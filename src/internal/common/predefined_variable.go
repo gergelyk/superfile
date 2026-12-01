@@ -39,7 +39,7 @@ const (
 	MinFooterHeight = 6
 	ModalWidth      = 60
 	// BookmarksDialogWidth is the total width of the bookmarks dialog, with borders
-	BookmarksDialogWidth = 46
+	BookmarksDialogWidth = 90
 	ModalHeight          = 7
 )
 

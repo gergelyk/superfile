@@ -17,16 +17,15 @@ type directory struct {
 
 type Model struct {
 	directories []directory
-	renderIndex int
-	cursor      int
-	rename      textinput.Model
-	renameSel   common.InputSelection
-	searchSel   common.InputSelection
-	renaming    bool
-	searchBar   textinput.Model
-	pinnedMgr   *PinnedManager
-	width       int
-	height      int
+	// scroll is the first entry that is shown, for each column
+	scroll    [columnCount]int
+	cursor    int
+	rename    textinput.Model
+	renameSel common.InputSelection
+	renaming  bool
+	pinnedMgr *PinnedManager
+	width     int
+	height    int
 	// maxHeight, when set, lets the sidebar shrink to its content
 	maxHeight int
 	disabled  bool

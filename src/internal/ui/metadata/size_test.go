@@ -96,7 +96,14 @@ func TestPropertyValue(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("hello"), 0o600))
 	info, err := os.Lstat(path)
 	require.NoError(t, err)
-	assert.Equal(t, "5    B  ", PropertyValue(path, info, keySize))
+	assert.Equal(t, "   5    B  ", PropertyValue(path, info, keySize))
+	assert.Equal(t, "   5    B  ", PropertyValue(path, info, propActualSizeAll))
+	assert.NotEmpty(t, PropertyValue(path, info, propDiskSize))
+	dirInfo, err := os.Lstat(filepath.Dir(path))
+	require.NoError(t, err)
+	assert.Empty(t, PropertyValue(filepath.Dir(path), dirInfo, propActualSize))
+	assert.Empty(t, PropertyValue(filepath.Dir(path), dirInfo, propDiskSize))
+	assert.Equal(t, "...", PropertyValue(filepath.Dir(path), dirInfo, propActualSizeAll))
 	assert.Equal(t, "rw------- / 600", PropertyValue(path, info, keyPermissions))
 
 	ready := make(chan struct{}, 1)
@@ -107,4 +114,13 @@ func TestPropertyValue(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		assert.Contains(t, PropertyValue(path, info, keyOwnerGroup), " / ")
 	}
+}
+
+func TestFirstFileTypePart(t *testing.T) {
+	assert.Equal(t, "ASCII text", firstFileTypePart("ASCII text"))
+	assert.Equal(
+		t,
+		"ELF 64-bit LSB pie executable...",
+		firstFileTypePart("ELF 64-bit LSB pie executable, x86-64, dynamic"),
+	)
 }

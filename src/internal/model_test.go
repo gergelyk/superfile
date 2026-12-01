@@ -442,7 +442,6 @@ func TestUnlockErrorModalMutex(t *testing.T) {
 		m.sidebarModel = sidebar.New()
 		m.sidebarModel.PinnedItemRename()
 		m.getFocusedFilePanel().SearchBar.Focus()
-		m.sidebarModel.SearchBarFocus()
 		m.sortModal.Open(sortmodel.SortByName)
 		m.helpMenu.Open()
 
@@ -464,7 +463,6 @@ func TestUnlockErrorModalMutex(t *testing.T) {
 		m.sidebarModel = sidebar.New()
 		m.sidebarModel.PinnedItemRename()
 		m.getFocusedFilePanel().SearchBar.Focus()
-		m.sidebarModel.SearchBarFocus()
 		m.sortModal.Open(sortmodel.SortByName)
 		m.helpMenu.Open()
 

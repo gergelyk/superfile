@@ -136,7 +136,33 @@ func isSymlink(info os.FileInfo) bool {
 }
 
 // copyFile copies a single file
+// cancelReader fails the read once the operation was cancelled
+type cancelReader struct {
+	r         io.Reader
+	cancelled func() bool
+}
+
+func (c cancelReader) Read(b []byte) (int, error) {
+	if c.cancelled() {
+		return 0, processbar.ErrCancelled
+	}
+	return c.r.Read(b)
+}
+
 func copyFile(src, dst string, srcInfo os.FileInfo) error {
+	return copyFileCancellable(src, dst, srcInfo, func() bool { return false })
+}
+
+// copyFileCancellable removes the incomplete destination if cancelled returns true while copying
+func copyFileCancellable(src, dst string, srcInfo os.FileInfo, cancelled func() bool) error {
+	err := copyFileContents(src, dst, srcInfo, cancelled)
+	if errors.Is(err, processbar.ErrCancelled) {
+		_ = os.Remove(dst)
+	}
+	return err
+}
+
+func copyFileContents(src, dst string, srcInfo os.FileInfo, cancelled func() bool) error {
 	srcFile, err := os.Open(src)
 	if err != nil {
 		return fmt.Errorf("failed to open source file: %w", err)
@@ -149,7 +175,7 @@ func copyFile(src, dst string, srcInfo os.FileInfo) error {
 	}
 	defer dstFile.Close()
 
-	if _, err := io.Copy(dstFile, srcFile); err != nil {
+	if _, err := io.Copy(dstFile, cancelReader{r: srcFile, cancelled: cancelled}); err != nil {
 		return fmt.Errorf("failed to copy file contents: %w", err)
 	}
 	return nil
@@ -177,6 +203,9 @@ func pasteDir(src, dst string, p *processbar.Process, cut bool, processBarModel 
 		if err != nil {
 			return err
 		}
+		if processBarModel.IsCancelRequested(p.ID) {
+			return processbar.ErrCancelled
+		}
 
 		relPath, err := filepath.Rel(src, path)
 		if err != nil {
@@ -186,6 +215,10 @@ func pasteDir(src, dst string, p *processbar.Process, cut bool, processBarModel 
 		return actualPasteOperation(info, path, newPath, cut, sameDev, p, processBarModel)
 	})
 
+	if errors.Is(err, processbar.ErrCancelled) && !cut {
+		// dst is a fresh location made for this copy
+		_ = os.RemoveAll(dst)
+	}
 	if err != nil {
 		return err
 	}
@@ -223,9 +256,12 @@ func actualPasteOperation(info os.FileInfo, path string, newPath string, cut boo
 	if cut && sameDev {
 		err = os.Rename(path, newPath)
 	} else {
-		err = copyFile(path, newPath, info)
+		err = copyFileCancellable(path, newPath, info, func() bool { return processBarModel.IsCancelRequested(p.ID) })
 	}
 
+	if errors.Is(err, processbar.ErrCancelled) {
+		return err
+	}
 	if err != nil {
 		p.State = processbar.Failed
 		pSendErr := processBarModel.SendUpdateProcessMsg(*p, true)

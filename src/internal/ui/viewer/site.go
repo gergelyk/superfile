@@ -17,8 +17,9 @@ var (
 	siteURLs = map[string]string{} //nolint:gochecknoglobals // shared app state
 )
 
-// OpenSite serves the directory of the HTML file with a local web server, and opens the file in
-// the browser through it. Relative links to scripts, styles and other pages work this way.
+// OpenSite serves the directory of the HTML file with a local web server, and opens the file in an
+// app-style window (not a tab of the browser) through it. Relative links to scripts, styles and other
+// pages work this way.
 // The server listens on the loopback interface only and runs until superfile exits.
 func OpenSite(path string) error {
 	abs, err := filepath.Abs(path)
@@ -32,7 +33,7 @@ func OpenSite(path string) error {
 	if err != nil {
 		return err
 	}
-	return launchBrowser(base+"/"+url.PathEscape(filepath.Base(abs)), false)
+	return launch(base + "/" + url.PathEscape(filepath.Base(abs)))
 }
 
 // serveDir returns the address of the server of dir, which is started if it is not running

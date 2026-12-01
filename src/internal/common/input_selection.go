@@ -31,7 +31,7 @@ func (s *InputSelection) HandleKey(in *textinput.Model, msg tea.Msg) bool {
 // View draws the input, with the selected text highlighted. The cursor is not shown then.
 func (s *InputSelection) View(in textinput.Model) string {
 	if !s.Active || !in.Focused() {
-		return in.View()
+		return ViewInput(in)
 	}
 	runes := []rune(in.Value())
 	end := min(s.End, len(runes))
@@ -55,12 +55,28 @@ func HandleSelectionKey(input *textinput.Model, selected *bool, selectEnd int, m
 		input.SetCursor(0)
 	}
 	switch key.String() {
+	case keyCopy:
+		writeClipboard(string(runes[:end]))
+		return true
+	case keyCut:
+		writeClipboard(string(runes[:end]))
+		removeSelection()
+	case keyPaste:
+		// The pasted text replaces the selection
+		removeSelection()
+		*selected = false
+		return false
 	case "backspace", "delete":
 		removeSelection()
-	case "left", "home", "ctrl+left", "alt+left":
+	case "left", "home", keyCtrlLeft, keyAltLeft:
 		input.SetCursor(0)
-	case "right", "end", "ctrl+right", "alt+right":
+	case "right", "end", keyCtrlRight, keyAltRight:
 		input.SetCursor(end)
+	case "shift+left", "shift+right", "shift+home", "shift+end",
+		"ctrl+shift+left", "ctrl+shift+right", "alt+shift+left", "alt+shift+right":
+		// The range selection takes over, starting at the cursor
+		*selected = false
+		return false
 	default:
 		if key.Text != "" {
 			removeSelection()

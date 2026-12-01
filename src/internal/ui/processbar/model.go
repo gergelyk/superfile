@@ -3,6 +3,9 @@ package processbar
 import (
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/ui"
@@ -23,6 +26,7 @@ type Model struct {
 	processes map[string]Process
 	msgChan   chan UpdateMsg
 	reqCnt    int
+	cancels   *cancelSet
 }
 
 func New() Model {
@@ -38,6 +42,7 @@ func NewModelWithOptions(width int, height int) Model {
 		processes:   make(map[string]Process),
 		msgChan:     make(chan UpdateMsg, msgChannelSize),
 		reqCnt:      0,
+		cancels:     &cancelSet{requested: make(map[string]struct{})},
 	}
 	m.SetDimensions(width, height)
 	return m
@@ -90,8 +95,21 @@ func (m *Model) HasRunningProcesses() bool {
 	return false
 }
 
+const spinnerFrames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+const spinnerFrameMs = 100
+
+func spinnerFrame() string {
+	frames := []rune(spinnerFrames)
+	return string(frames[int(time.Now().UnixMilli()/spinnerFrameMs)%len(frames)])
+}
+
 func (m *Model) Render(processBarFocused bool) string {
-	r := ui.ProcessBarRenderer(m.height, m.width, processBarFocused)
+	title := "Processes"
+	if m.HasRunningProcesses() {
+		title += " " + spinnerFrame()
+	}
+	r := ui.ProcessBarRenderer(m.height, m.width, processBarFocused, title)
 	if !m.isValid() {
 		slog.Error("processBar in invalid state", "render", m.renderIndex,
 			"cursor", m.cursor, "Height", m.height)
@@ -103,48 +121,26 @@ func (m *Model) Render(processBarFocused bool) string {
 		return r.Render()
 	}
 
-	r.SetBorderInfoItems(fmt.Sprintf("%d/%d", m.cursor+1, m.cntProcesses()))
+	r.SetBorderInfoItems(m.cancelHint(), fmt.Sprintf("%d/%d", m.cursor+1, m.cntProcesses()))
 
-	renderedHeight := 0
 	processes := m.getSortedProcesses()
-	for i := m.renderIndex; i < len(processes); i++ {
-		// We allow rendering of a process if we have at least 2 lines left
-		if m.viewHeight() < renderedHeight+2 {
-			break
-		}
-		renderedHeight += 3
-
-		// Note : We will be updating this on each Render, although harmless from performance
-		// perspective. We are rendering modified version of the data.
-		// TODO: We could, save pointer of process in map and update progressbar of each
-		// map on each SetWidth. This would be cleaner and more efficient.
+	for i := m.renderIndex; i < len(processes) && i < m.renderIndex+m.cntRenderableProcess(); i++ {
 		curProcess := processes[i]
-		curProcess.Progress.SetWidth(m.viewWidth() - progressBarRightPadding)
-
-		// TODO : get them via a separate function.
-		var cursor string
+		cursor := common.FooterCursorStyle.Render("  ")
 		if i == m.cursor {
-			// TODO : Prerender it.
 			cursor = common.FooterCursorStyle.Render("┃ ")
-		} else {
-			cursor = common.FooterCursorStyle.Render("  ")
 		}
-
 		r.AddLines(cursor + common.FooterStyle.Render(
-			common.TruncateText(curProcess.GetDisplayName(), m.viewWidth()-processNameTruncatePadding, "...")+" ") +
-			curProcess.State.Icon())
-
-		// We add two lines here, and let the renderer take care of
-		// dropping the second line if it exceeds height
-		if curProcess.Total != 0 {
-			progressPercentage := float64(curProcess.Done) / float64(curProcess.Total)
-			r.AddLines(cursor+curProcess.Progress.ViewAs(progressPercentage), "")
-		} else {
-			// if the total is 0, that means the process only have directory
-			// so we can set the progress to 100%
-			r.AddLines(cursor+curProcess.Progress.ViewAs(1), "")
-		}
+			common.TruncateText(curProcess.GetDisplayName(), m.viewWidth()-rowPrefixWidth-processNameTruncatePadding,
+				"...")+" ") + curProcess.State.Icon() +
+			common.FooterStyle.Faint(true).Render(fmt.Sprintf(" %3d%%", curProcess.Percent())))
 	}
 
 	return r.Render()
+}
+
+// cancelHint is shown on the bottom border, like "ctrl+x: cancel"
+func (m *Model) cancelHint() string {
+	keys := slices.DeleteFunc(slices.Clone(common.Hotkeys.CutItems), func(k string) bool { return k == "" })
+	return strings.Join(keys, "/") + ": cancel"
 }

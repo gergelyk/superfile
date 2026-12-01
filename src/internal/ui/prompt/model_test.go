@@ -120,7 +120,6 @@ func TestModel_HandleUpdate(t *testing.T) {
 			assert.Equal(t, shouldBeOpen, m.IsOpen())
 		}
 
-		actualTest(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}, false)
 		actualTest(tea.KeyPressMsg{Code: tea.KeyEscape}, false)
 		actualTest(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}, true)
 	})

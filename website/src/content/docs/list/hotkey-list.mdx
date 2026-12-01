@@ -21,7 +21,7 @@ These are the default hotkeys and you can [change](/configure/custom-hotkeys) th
 | Quit superfile without cd                     | `Q`, `esc`            | `quit`              |
 | Quit superfile and cd to current folder       | `q`                   | `cd_quit`           |
 | Confirm typing                                | `enter`               | `confirm_typing`    |
-| Cancel typing                                 | `ctrl+c`, `esc`       | `cancel_typing`     |
+| Cancel typing                                 | `esc`                 | `cancel_typing`     |
 | Open help menu (hotkey list)                  | `?`                   | `open_help_menu`    |
 | Show hotkeys on a keyboard (in a browser)     | `f1`                  | `open_keyboard_map` |
 | Open prompt in shell mode                     | `:`                   | `open_command_line` |
@@ -57,6 +57,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Focus on the processbar panel                  | `p`                                | `focus_on_process_bar`       |
 | Focus on the sidebar                           | `b`                                | `focus_on_sidebar`           |
 | Focus on the metadata panel                    | `m`                                | `focus_on_metadata`          |
+| Focus on the clipboard pane (`c` copied, `x` cut there) | `c`                       | `focus_on_clipboard`         |
 
 ## Panel movement
 
@@ -69,7 +70,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Page up                                                         | `pgup`                      | `page_up`                                                        |
 | Page down                                                       | `pgdown`                    | `page_down`                                                      |
 | Return to parent folder                                         | `h`, `left`, `backspace`    | `parent_directory`                                               |
-| Go to the home folder                                           | `~`                         | `home_directory`                                                 |
+| Go to the home folder, then the root                            | `` ` ``                     | `home_directory`                                                 |
 | Select all items in focused file panel                          | `A` (shift+a)               | `file_panel_select_all_items`                                    |
 | Toggle selection of item under cursor                           | `space`                     | `file_panel_toggle_select_item`                                  |
 | Toggle selection of item under cursor and move to the next item | `insert`                    | `file_panel_toggle_select_item_next`                             |
@@ -88,6 +89,8 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Rename file or folder | `ctrl+r` | `file_panel_item_rename` |
 | Rename dialog with tabs (Tab to switch): change case or use a regular expression, with a preview | `R` (shift+r) | `file_panel_item_rename_case` |
 | Copy selected items to the clipboard | `ctrl+c` | `copy_items` |
+| Add items to the clipboard, keeping its content | `+` | `add_to_clipboard` |
+| Remove the item under the cursor from the clipboard pane | `-` | `remove_from_clipboard` |
 | Cut selected items to the clipboard | `ctrl+x` | `cut_items` |
 | Paste clipboard items into the current file panel | `ctrl+v` | `paste_items` |
 | Create symlinks to items in clipboard | `ctrl+s` | `create_symlink` |
@@ -95,17 +98,17 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Move selected items to file panel N (US layout) | `shift+1`-`shift+9`, `shift+0` (`!@#$%^&*()`) | Not configurable |
 | Delete selected items | `ctrl+d`, `delete` | `delete_items` |
 | Permanently delete selected items | `D` (shift+d) | `permanently_delete_items` |
-| Copy current or selected paths to the clipboard, after choosing absolute (`a`), names without suffixes (`n`), full names (`f`) or git-relative (`g`) | `P` (shift+p) | `copy_path` |
-| Copy current working directory | `c` | `copy_present_working_directory` |
+| Copy selected paths (or the current directory path if nothing is selected) to the clipboard, after choosing absolute (`a`), names without suffixes (`n`), full names (`f`) or git-relative (`g`) | `P` (shift+p) | `copy_path` |
 | Extract compressed file | `ctrl+e` | `extract_file` (normal mode) |
-| Zip file or folder to .zip file | `ctrl+z` | `compress_file` (normal mode) |
+| Create archive (zip, tar, tgz, 7z, with password and level) | `ctrl+z` | `compress_file` (normal mode) |
+| Back up the file or directory under the cursor as `name.bXY` (a directory becomes a tar file), or restore the item from a `.bXY` backup after confirming the replacement | `ctrl+b` | `backup_item` (normal mode) |
 | Open file with your default editor | `e` | `open_file_with_editor` (normal mode) |
 | View file in a browser window (text, images, Excalidraw, Mermaid, draw.io) | `f3`, `v` | `view_file` (normal mode) |
-| Open the HTML file under the cursor in the browser, through a local web server (other files: nothing) | `V` | `serve_html` (normal mode) |
+| Open the HTML file under the cursor in a viewer window, through a local web server (other files: nothing) | `V` | `serve_html` (normal mode) |
 | Open item with an external editor (picker if several) | `E` (shift+e), `f4` | `open_with_editor` (normal mode) |
 | Show a property (file type, permissions, dates, ...) of the items in a column | `\` | `choose_column_property` (normal mode) |
 | Generate a .md5 file or GPG signatures (.asc) of the selected files | `ctrl+g` | `generate_products` (normal mode) |
-| Generate thumbnails (.thumbs) of the selected images | `ctrl+t` | `generate_thumbnails` (normal mode) |
-| Verify the .asc signature or the .md5 checksums under the cursor | `g` | `verify_file` (normal mode) |
+| Generate thumbnails (.thumbs) of the selected images, or of all images in the directory if none are selected | `ctrl+t` | `generate_thumbnails` (normal mode) |
+| Verify the .asc signature or the .md5 checksums under the cursor | `G` | `verify_file` (normal mode) |
 | Browse the files of a running Docker container, in a new panel that can be bookmarked | `d` | `open_docker` (normal mode) |
 | Open current directory with default editor | `alt+e` | `open_current_directory_with_editor` (normal mode) |

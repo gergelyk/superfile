@@ -44,5 +44,5 @@ func TestContainerHostPath(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, h, got)
 	assert.Equal(t, "/etc", rel)
-	assert.Equal(t, "docker:web-1:/etc", Label(p))
+	assert.Equal(t, "docker://web-1:/etc", Label(p))
 }

@@ -163,7 +163,7 @@ func (st *regexRenameState) update() {
 func (m *model) regexRenameKey(msg string) tea.Cmd { //nolint:unparam // consistent signature
 	st := m.regexRename
 	switch {
-	case msg == "esc", msg == "ctrl+c": //nolint:goconst // key name literal
+	case msg == "esc": //nolint:goconst // key name literal
 		m.regexRename = nil
 	case msg == "tab": //nolint:goconst // key name literal
 		st.switchTab(1)

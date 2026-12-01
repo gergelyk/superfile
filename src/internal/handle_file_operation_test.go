@@ -35,7 +35,7 @@ func TestCopyPath(t *testing.T) {
 		}
 	}
 
-	t.Run("Browser Mode Copy Focused Item Path", func(t *testing.T) {
+	t.Run("Without Selection Copies Current Directory Path", func(t *testing.T) {
 		copiedText = ""
 		m := defaultTestModel(curTestDir)
 		captureClipboard(m)
@@ -44,7 +44,7 @@ func TestCopyPath(t *testing.T) {
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
 		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
-		assert.Equal(t, file1, copiedText)
+		assert.Equal(t, curTestDir, copiedText)
 	})
 
 	t.Run("Select Mode Copy Selected Item Paths", func(t *testing.T) {
@@ -63,7 +63,7 @@ func TestCopyPath(t *testing.T) {
 		assert.Equal(t, strings.Join([]string{file1, file2}, "\n"), copiedText)
 	})
 
-	t.Run("Select Mode Without Selection Copies Focused Item Path", func(t *testing.T) {
+	t.Run("Select Mode Without Selection Copies Current Directory Path", func(t *testing.T) {
 		copiedText = ""
 		m := defaultTestModel(curTestDir)
 		captureClipboard(m)
@@ -74,18 +74,19 @@ func TestCopyPath(t *testing.T) {
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
 		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
-		assert.Equal(t, file2, copiedText)
+		assert.Equal(t, curTestDir, copiedText)
 	})
 
-	t.Run("Empty Panel Does Not Copy", func(t *testing.T) {
+	t.Run("Empty Panel Copies Current Directory Path", func(t *testing.T) {
 		copiedText = ""
-		m := defaultTestModel(t.TempDir())
+		emptyDir := t.TempDir()
+		m := defaultTestModel(emptyDir)
 		captureClipboard(m)
 
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CopyPath[0]))
 		TeaUpdate(m, utils.TeaRuneKeyMsg("a"))
 
-		assert.Empty(t, copiedText)
+		assert.Equal(t, emptyDir, copiedText)
 	})
 }
 
@@ -196,8 +197,8 @@ func TestCompressSelectedFiles(t *testing.T) { //nolint:gocognit // long but lin
 			}
 
 			p.SendKey(common.Hotkeys.CompressFile[0])
-			require.True(t, m.typingModal.open, "Zip name dialog should be open")
-			require.Equal(t, defaultZip, m.typingModal.textInput.Value())
+			require.NotNil(t, m.compress, "Archive dialog should be open")
+			require.Equal(t, defaultZip, m.compress.name.Value())
 			p.SendKey(common.Hotkeys.ConfirmTyping[0])
 
 			// This is a bit of an indirect validation, but there aren't many ways.
@@ -251,7 +252,8 @@ func TestCompressSelectedFiles(t *testing.T) { //nolint:gocognit // long but lin
 		p := NewTestTeaProgWithEventLoop(t, m)
 		p.SendKey(common.Hotkeys.CompressFile[0])
 		p.SendKey(common.Hotkeys.ConfirmTyping[0])
-		assert.True(t, m.typingModal.open)
+		assert.NotNil(t, m.compress)
+		assert.NotEmpty(t, m.compress.err)
 		assert.Empty(t, m.processBarModel.GetProcessesSlice())
 	})
 

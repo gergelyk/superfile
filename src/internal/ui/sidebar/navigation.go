@@ -1,160 +1,139 @@
 package sidebar
 
 import (
-	"log/slog"
+	"slices"
 
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
-func (s *Model) ListUp() {
-	slog.Debug("controlListUp called", "cursor", s.cursor,
-		"renderIndex", s.renderIndex, "directory count", len(s.directories))
-	if s.NoActualDir() {
+// The bookmarks are shown in two columns
+const (
+	// columnLocal has the home directories and the pinned local directories
+	columnLocal = iota
+	// columnOther has the remote locations, the docker containers and the disks
+	columnOther
+	columnCount
+)
+
+// column tells which column of the dialog the directory (or the divider of its section) is in
+func (d directory) column() int {
+	switch {
+	case d == homeDividerDir, d == pinnedDividerDir:
+		return columnLocal
+	case d.isDivider():
+		return columnOther
+	case d.Section == utils.SidebarSectionHome, d.Section == utils.SidebarSectionPinned:
+		return columnLocal
+	}
+	return columnOther
+}
+
+// columnEntries returns the indexes of the directories (and dividers) that are in the column
+func (s *Model) columnEntries(col int) []int {
+	var idx []int
+	for i := range s.directories {
+		if s.directories[i].column() == col {
+			idx = append(idx, i)
+		}
+	}
+	return idx
+}
+
+// selectable returns the indexes of the directories of the column that the cursor can be on
+func (s *Model) selectable(col int) []int {
+	return slices.DeleteFunc(s.columnEntries(col), func(i int) bool { return s.directories[i].isDivider() })
+}
+
+// cursorColumn is the column that the cursor is in
+func (s *Model) cursorColumn() int {
+	if s.cursor < 0 || s.cursor >= len(s.directories) {
+		return columnLocal
+	}
+	return s.directories[s.cursor].column()
+}
+
+// entryHeight is the number of lines of an entry. A divider needs an empty line before it,
+// unless it is the first thing in the column.
+func entryHeight(d directory, first bool) int {
+	if d.isDivider() && !first {
+		return dividerDirHeight
+	}
+	return 1
+}
+
+// columnHeight is the number of lines that the whole column needs
+func (s *Model) columnHeight(col int) int {
+	total := 0
+	for k, i := range s.columnEntries(col) {
+		total += entryHeight(s.directories[i], k == 0)
+	}
+	return total
+}
+
+func (s *Model) ListUp() { s.stepInColumn(-1, true) }
+
+func (s *Model) ListDown() { s.stepInColumn(1, true) }
+
+// stepInColumn moves the cursor by delta directories inside its column. With wrap, it continues
+// from the other end after the last or the first directory, otherwise it stops there.
+func (s *Model) stepInColumn(delta int, wrap bool) {
+	items := s.selectable(s.cursorColumn())
+	if len(items) == 0 {
 		return
 	}
-	if s.cursor > 0 {
-		// Not at the top, can safely decrease
-		s.cursor--
+	pos := slices.Index(items, s.cursor)
+	if pos < 0 {
+		pos = 0
+	}
+	next := pos + delta
+	if wrap {
+		next = (next%len(items) + len(items)) % len(items)
 	} else {
-		// We are at the top. Move to the bottom
-		s.cursor = len(s.directories) - 1
+		next = min(max(next, 0), len(items)-1)
 	}
-	// We should update even if cursor is at divider for now
-	// Otherwise dividers are sometimes skipped in render in case of
-	// large pinned directories
-	s.updateRenderIndex()
-	if s.directories[s.cursor].isDivider() {
-		// cause another listUp trigger to move up.
-		s.ListUp()
-	}
+	s.cursor = items[next]
 }
 
-func (s *Model) ListDown() {
-	slog.Debug("controlListDown called", "cursor", s.cursor,
-		"renderIndex", s.renderIndex, "directory count", len(s.directories))
-	if s.NoActualDir() {
-		return
+// SwitchColumn moves the cursor to the other column, to the directory that is the closest to the same row.
+// It returns false if the other column has no directories.
+func (s *Model) SwitchColumn(col int) bool {
+	if s.isCursorInvalid() || s.cursorColumn() == col {
+		return false
 	}
-	if s.cursor < len(s.directories)-1 {
-		// Not at the bottom, can safely increase
-		s.cursor++
-	} else {
-		// We are at the bottom. Move to the top
-		s.cursor = 0
+	targets := s.selectable(col)
+	if len(targets) == 0 {
+		return false
 	}
-
-	// We should update even if cursor is at divider for now
-	// Otherwise dividers are sometimes skipped in render in case of
-	// large pinned directories
-	s.updateRenderIndex()
-
-	// Move below special divider directories
-	if s.directories[s.cursor].isDivider() {
-		// cause another listDown trigger to move down.
-		s.ListDown()
-	}
-}
-
-// Return till what indexes we will render, if we start from startIndex
-// if returned value is `startIndex - 1`, that means nothing can be rendered
-// This could be made constant time by keeping Indexes ot special directories saved,
-// but that too much.
-func (s *Model) lastRenderedIndex(startIndex int) int {
-	mainPanelHeight := s.height - common.BorderPadding
-	curHeight := sideBarInitialHeight
-	endIndex := startIndex - 1
-	for i := startIndex; i < len(s.directories); i++ {
-		curHeight += s.directories[i].requiredHeight()
-		if curHeight > mainPanelHeight {
-			break
+	row := s.rowOf(s.cursor)
+	best, bestDist := targets[0], -1
+	for _, i := range targets {
+		dist := max(s.rowOf(i)-row, row-s.rowOf(i))
+		if bestDist < 0 || dist < bestDist {
+			best, bestDist = i, dist
 		}
-		endIndex = i
 	}
-	return endIndex
+	s.cursor = best
+	return true
 }
 
-// Return what will be the startIndex, if we end at endIndex
-// if returned value is `endIndex + 1`, that means nothing can be rendered
-func (s *Model) firstRenderedIndex(endIndex int) int {
-	mainPanelHeight := s.height - common.BorderPadding
-
-	// This should ideally never happen. Maybe we should panic ?
-	if endIndex >= len(s.directories) {
-		return endIndex + 1
-	}
-
-	curHeight := sideBarInitialHeight
-	startIndex := endIndex + 1
-	for i := endIndex; i >= 0; i-- {
-		curHeight += s.directories[i].requiredHeight()
-		if curHeight > mainPanelHeight {
-			break
+// rowOf is the line where the directory is in its column, when the column is not scrolled
+func (s *Model) rowOf(index int) int {
+	row := 0
+	for k, i := range s.columnEntries(s.directories[index].column()) {
+		if i == index {
+			return row + entryHeight(s.directories[i], k == 0) - 1
 		}
-		startIndex = i
+		row += entryHeight(s.directories[i], k == 0)
 	}
-	return startIndex
-}
-
-func (s *Model) updateRenderIndex() {
-	if len(s.directories) == 0 {
-		s.renderIndex = 0
-		return
-	}
-	// Case I : New cursor moved above current renderable range
-	if s.cursor < s.renderIndex {
-		// We will start rendering from there
-		s.renderIndex = s.cursor
-		return
-	}
-
-	curEndIndex := s.lastRenderedIndex(s.renderIndex)
-
-	// Case II : new cursor also comes in range of rendered directories
-	// Taking this case later avoid extra lastRenderedIndex() call
-	if s.renderIndex <= s.cursor && s.cursor <= curEndIndex {
-		// no need to update s.renderIndex
-		return
-	}
-
-	// Case III : New cursor is too below
-	if curEndIndex < s.cursor {
-		s.renderIndex = s.firstRenderedIndex(s.cursor)
-		return
-	}
-
-	// Code should never reach here
-	slog.Error("Unexpected situation in updateRenderIndex", "cursor", s.cursor,
-		"renderIndex", s.renderIndex, "directory count", len(s.directories))
-}
-
-// moveBy moves the cursor by n directories (skipping dividers), stopping at the first or last one
-func (s *Model) moveBy(n int) {
-	if s.NoActualDir() {
-		return
-	}
-	step := 1
-	if n < 0 {
-		step = -1
-		n = -n
-	}
-	for ; n > 0; n-- {
-		next := s.cursor + step
-		for next >= 0 && next < len(s.directories) && s.directories[next].isDivider() {
-			next += step
-		}
-		if next < 0 || next >= len(s.directories) {
-			break
-		}
-		s.cursor = next
-	}
-	s.updateRenderIndex()
+	return row
 }
 
 // JumpUp moves the cursor up by the configured jump size, like in the file panel
-func (s *Model) JumpUp() { s.moveBy(-jumpSize()) }
+func (s *Model) JumpUp() { s.stepInColumn(-jumpSize(), false) }
 
 // JumpDown moves the cursor down by the configured jump size, like in the file panel
-func (s *Model) JumpDown() { s.moveBy(jumpSize()) }
+func (s *Model) JumpDown() { s.stepInColumn(jumpSize(), false) }
 
 func jumpSize() int {
 	if common.Config.JumpScrollSize <= 0 {
@@ -163,24 +142,26 @@ func jumpSize() int {
 	return common.Config.JumpScrollSize
 }
 
-// sectionStarts returns the indexes of the first directory of every section
-func (s *Model) sectionStarts() []int {
+// sectionStarts returns the indexes of the first directory of every section of the column
+func (s *Model) sectionStarts(col int) []int {
 	var starts []int
-	for i := range s.directories {
-		// The first section has no divider
+	prevDivider := true
+	for _, i := range s.columnEntries(col) {
 		if s.directories[i].isDivider() {
+			prevDivider = true
 			continue
 		}
-		if i == 0 || s.directories[i-1].isDivider() {
+		if prevDivider {
 			starts = append(starts, i)
 		}
+		prevDivider = false
 	}
 	return starts
 }
 
 // SectionUp moves the cursor to the first directory of the previous section
 func (s *Model) SectionUp() {
-	starts := s.sectionStarts()
+	starts := s.sectionStarts(s.cursorColumn())
 	if len(starts) == 0 {
 		return
 	}
@@ -192,16 +173,36 @@ func (s *Model) SectionUp() {
 		current = i
 	}
 	s.cursor = starts[max(current-1, 0)]
-	s.updateRenderIndex()
 }
 
 // SectionDown moves the cursor to the first directory of the next section
 func (s *Model) SectionDown() {
-	for _, start := range s.sectionStarts() {
+	for _, start := range s.sectionStarts(s.cursorColumn()) {
 		if start > s.cursor {
 			s.cursor = start
-			s.updateRenderIndex()
 			return
 		}
 	}
+}
+
+// scrollTo keeps the cursor in the rows that are shown of its column
+func (s *Model) scrollTo(col int, rows int) int {
+	entries := s.columnEntries(col)
+	pos := slices.Index(entries, s.cursor)
+	start := min(s.scroll[col], max(len(entries)-1, 0))
+	if pos >= 0 {
+		start = min(start, pos)
+		for start < pos {
+			total := 0
+			for k := start; k <= pos; k++ {
+				total += entryHeight(s.directories[entries[k]], k == start)
+			}
+			if total <= rows {
+				break
+			}
+			start++
+		}
+	}
+	s.scroll[col] = start
+	return start
 }

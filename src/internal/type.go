@@ -39,6 +39,7 @@ const (
 	processBarFocus
 	sidebarFocus
 	metadataFocus
+	clipboardFocus
 )
 
 const (
@@ -70,6 +71,8 @@ type model struct {
 	notifyModel     notify.Model
 	bulkRename      *bulkRenameState
 	regexRename     *regexRenameState
+	compress        *compressDialog
+	passwordPrompt  *passwordPrompt
 	pendingTransfer *pendingTransfer
 	pendingUnpin    string
 	pendingSymlinks []string
@@ -86,6 +89,8 @@ type model struct {
 	pendingContainers []string
 	// pendingUnmount is the mount point that the user is asked to confirm to unmount
 	pendingUnmount string
+	// pendingRestoreItem is the restore of a backup that waits for confirmation
+	pendingRestoreItem *pendingRestore
 	// pendingBookmark is the bookmark that the connection dialog is opened from
 	pendingBookmark string
 	// pendingBookmarkHost is the server of that bookmark
@@ -131,8 +136,6 @@ type typingModal struct {
 	location  string
 	open      bool
 	textInput textinput.Model
-	// zipSources is set when the modal asks for the name of a zip file instead of a new item name
-	zipSources []string
 	// md5Sources is set when the modal asks for the name of the checksum file for these files
 	md5Sources []string
 	// pinLocation is set when the modal asks for the name of a bookmark for that location
@@ -140,10 +143,6 @@ type typingModal struct {
 	// The name up to nameSelectEnd (runes) is selected, typing replaces it
 	nameSelected  bool
 	nameSelectEnd int
-	// zipTopDir puts the items in a directory named as the zip file. topDirFocused tells
-	// that the checkbox has the focus, not the input.
-	zipTopDir     bool
-	topDirFocused bool
 	// err is shown under the input, and the modal stays open
 	err string
 }

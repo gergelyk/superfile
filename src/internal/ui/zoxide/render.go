@@ -23,7 +23,7 @@ func (m *Model) Render() string {
 		return r.Render()
 	}
 
-	r.AddLines(" " + m.textInput.View())
+	r.AddLines(" " + common.ViewInput(m.textInput))
 	r.AddSection()
 	if len(m.results) > 0 {
 		m.renderResultList(r)

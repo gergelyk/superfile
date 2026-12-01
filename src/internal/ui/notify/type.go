@@ -16,4 +16,5 @@ const (
 	UnmountAction
 	TransferChoiceAction
 	CopyPathAction
+	RestoreBackupAction
 )

@@ -87,7 +87,15 @@ func (m *model) generateProduct(idx int) tea.Cmd {
 // generateThumbnails makes the .thumbs of the selected images, or of the image under the cursor
 func (m *model) generateThumbnails() tea.Cmd {
 	var images []string
-	for _, f := range m.productTargets() {
+	panel := m.getFocusedFilePanel()
+	targets := panel.GetSelectedLocationsSortedAsVisible()
+	// Without a selection, all the images of the directory get thumbnails
+	if len(targets) == 0 {
+		for i := range panel.ElemCount() {
+			targets = append(targets, panel.GetElementAtIdx(i).Location)
+		}
+	}
+	for _, f := range targets {
 		if remote.IsPath(f) {
 			m.showNotify("Cannot generate", "Only local files are supported", notify.NoAction)
 			return nil
@@ -97,10 +105,10 @@ func (m *model) generateThumbnails() tea.Cmd {
 		}
 	}
 	if len(images) == 0 {
-		m.showNotify("Nothing to generate", "No images (jpg, png, gif) are selected", notify.NoAction)
+		m.showNotify("Nothing to generate", "No images (jpg, png, gif) were found", notify.NoAction)
 		return nil
 	}
-	return func() tea.Msg { return generateDone("Thumbnails", images, makeThumbs(images)) }
+	return func() tea.Msg { return makeThumbs(images) }
 }
 
 // ProductsDoneMsg reports the result of generating files
@@ -140,11 +148,9 @@ const md5FileName = "checksums.md5"
 func (m *model) openMD5NameModal(files []string) {
 	m.typingModal.location = filepath.Dir(files[0])
 	m.typingModal.pinLocation = ""
-	m.typingModal.zipSources = nil
 	m.typingModal.md5Sources = files
 	m.typingModal.open = true
 	m.typingModal.err = ""
-	m.typingModal.topDirFocused = false
 	m.typingModal.textInput = common.GenerateNewFileTextInput()
 	m.typingModal.textInput.Placeholder = "name of the checksum file"
 	m.typingModal.textInput.SetValue(md5FileName)
@@ -217,14 +223,39 @@ func writeMD5s(files []string, name string) []error {
 	return errs
 }
 
-func makeThumbs(files []string) []error {
+// makeThumbs makes the thumbnails of new and changed images, and removes the outdated ones
+func makeThumbs(files []string) tea.Msg {
 	var errs []error
+	made, upToDate := 0, 0
+	dirs := map[string]bool{}
 	for _, f := range files {
-		if err := thumbs.Generate(f); err != nil {
+		dirs[filepath.Dir(f)] = true
+		generated, err := thumbs.Generate(f)
+		switch {
+		case err != nil:
 			errs = append(errs, fmt.Errorf("%s: %w", filepath.Base(f), err))
+		case generated:
+			made++
+		default:
+			upToDate++
 		}
 	}
-	return errs
+	removed := 0
+	for dir := range dirs {
+		removed += thumbs.Clean(dir)
+	}
+	text := fmt.Sprintf("%d made, %d up to date, %d outdated removed", made, upToDate, removed)
+	if len(errs) == 0 {
+		return ProductsDoneMsg{title: "Thumbnails generated", text: text}
+	}
+	lines := make([]string, 0, len(errs))
+	for _, e := range errs {
+		lines = append(lines, e.Error())
+	}
+	return ProductsDoneMsg{
+		title: "Thumbnails generated with errors",
+		text:  fmt.Sprintf("%s\n%d failed:\n%s", text, len(errs), formatLimited(lines)),
+	}
 }
 
 // gpgStepMsg is sent after gpg signed one file

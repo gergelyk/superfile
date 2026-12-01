@@ -1,14 +1,13 @@
 package sidebar
 
 import (
-	"log/slog"
+	"strings"
 
 	"github.com/yorukot/superfile/src/internal/ui"
 
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/yorukot/superfile/src/internal/common"
-	"github.com/yorukot/superfile/src/internal/ui/rendering"
 )
 
 // Render returns the rendered sidebar string.
@@ -38,80 +37,91 @@ func (s *Model) Render(sidebarFocused bool, currentFilePanelLocation string) str
 		r.SetBorderInfoItems(hint)
 	}
 
-	if s.searchBar.Focused() || s.searchBar.Value() != "" || sidebarFocused {
-		// Indented like the icons of the rows
-		r.AddLines("  " + s.searchSel.View(s.searchBar))
-	}
-
 	if s.NoActualDir() {
 		r.AddLines(common.SideBarNoneText)
-	} else {
-		s.directoriesRender(currentFilePanelLocation, sidebarFocused, r)
+		return r.Render()
+	}
+	rows := s.height - common.BorderPadding
+	inner := s.width - common.BorderPadding
+	leftWidth := (inner - columnGap) / 2 //nolint:mnd // two columns
+	rightWidth := inner - columnGap - leftWidth
+	left := s.renderColumn(columnLocal, leftWidth, rows, sidebarFocused, currentFilePanelLocation)
+	right := s.renderColumn(columnOther, rightWidth, rows, sidebarFocused, currentFilePanelLocation)
+	gap := common.SidebarStyle.Render(" ") + common.SidebarDividerStyle.Render("│") + common.SidebarStyle.Render(" ")
+	for i := range max(len(left), len(right)) {
+		l, rt := padTo("", leftWidth), padTo("", rightWidth)
+		if i < len(left) {
+			l = left[i]
+		}
+		if i < len(right) {
+			rt = right[i]
+		}
+		r.AddLines(l + gap + rt)
 	}
 	return r.Render()
 }
 
-// directoriesRender handles the iterative rendering of directories within the sidebar model.
-func (s *Model) directoriesRender(curFilePanelFileLocation string, //nolint:gocognit // long but linear
-	sideBarFocused bool, r *rendering.Renderer) {
-	// Cursor should always point to a valid directory at this point
-	if s.isCursorInvalid() {
-		slog.Error("Unexpected situation in sideBar Model. "+
-			"Cursor is at invalid position, while there are valid directories", "cursor", s.cursor,
-			"directory count", len(s.directories))
-	}
+// padTo cuts the line to the width, or fills it up with spaces
+func padTo(line string, width int) string {
+	line = ansi.Truncate(line, width, "")
+	return line + common.SidebarStyle.Render(strings.Repeat(" ", max(width-ansi.StringWidth(line), 0)))
+}
 
-	// TODO : This is not true when searchbar is not rendered(totalHeight is 2, not 3),
-	// so we end up underutilizing one line for our render. But it wont break anything.
-	totalHeight := sideBarInitialHeight
-	mainPanelHeight := s.height - common.BorderPadding
-	for i := s.renderIndex; i < len(s.directories); i++ {
-		if totalHeight+s.directories[i].requiredHeight() > mainPanelHeight {
+func dividerText(d directory) string {
+	switch d {
+	case homeDividerDir:
+		return common.SideBarHomeDivider
+	case pinnedDividerDir:
+		return common.SideBarPinnedDivider
+	case remoteDividerDir:
+		return common.SideBarRemoteDivider
+	case dockerDividerDir:
+		return common.SideBarDockerDivider
+	}
+	return common.SideBarDisksDivider
+}
+
+// renderColumn returns the lines of a column, every one of the given width.
+// The column is scrolled so that the cursor is visible.
+func (s *Model) renderColumn(col, width, rows int, focused bool, curLocation string) []string {
+	entries := s.columnEntries(col)
+	var lines []string
+	for k := s.scrollTo(col, rows); k < len(entries); k++ {
+		d := s.directories[entries[k]]
+		if len(lines)+entryHeight(d, k == s.scroll[col]) > rows {
 			break
 		}
-
-		totalHeight += s.directories[i].requiredHeight()
-
-		switch s.directories[i] {
-		case homeDividerDir:
-			r.AddLines("", common.SideBarHomeDivider, "")
-		case pinnedDividerDir:
-			r.AddLines("", common.SideBarPinnedDivider, "")
-		case remoteDividerDir:
-			r.AddLines("", common.SideBarRemoteDivider, "")
-		case dockerDividerDir:
-			r.AddLines("", common.SideBarDockerDivider, "")
-		case diskDividerDir:
-			r.AddLines("", common.SideBarDisksDivider, "")
-		default:
-			onCursor := s.cursor == i && sideBarFocused && !s.searchBar.Focused()
-			if s.renaming && s.cursor == i {
-				r.AddLines(s.renameSel.View(s.rename))
-			} else {
-				renderStyle := common.SidebarStyle
-				if s.directories[i].Location == curFilePanelFileLocation {
-					renderStyle = common.SidebarSelectedStyle
-				}
-				if onCursor {
-					// Like in the file panel, the text stays the same and only the background is emphasized
-					if bg := common.SidebarCursorRowBackground(); bg != nil {
-						renderStyle = renderStyle.Background(bg)
-						text := ansi.Truncate(
-							shortcutPrefix(s.directories[i])+s.directories[i].Icon+" "+s.directories[i].Name,
-							s.width-common.BorderPadding,
-							"",
-						)
-						r.AddLines(renderStyle.Width(s.width - common.BorderPadding).Render(text))
-						continue
-					}
-				}
-				line := common.FilePanelCursorStyle.Render(shortcutPrefix(s.directories[i])) +
-					renderStyle.Render(s.directories[i].Icon+" ") +
-					renderStyle.Render(s.directories[i].Name)
-				r.AddLineWithCustomTruncate(line, rendering.TailsTruncateRight)
+		if d.isDivider() {
+			if k != s.scroll[col] {
+				lines = append(lines, padTo("", width))
 			}
+			lines = append(lines, padTo(dividerText(d), width))
+			continue
+		}
+		lines = append(lines, s.renderEntry(entries[k], width, focused, curLocation))
+	}
+	return lines
+}
+
+// renderEntry returns the line of a directory
+func (s *Model) renderEntry(i, width int, focused bool, curLocation string) string {
+	d := s.directories[i]
+	if s.renaming && s.cursor == i {
+		return padTo(s.renameSel.View(s.rename), width)
+	}
+	style := common.SidebarStyle
+	if d.Location == curLocation {
+		style = common.SidebarSelectedStyle
+	}
+	if s.cursor == i && focused {
+		// Like in the file panel, the text stays the same and only the background is emphasized
+		if bg := common.SidebarCursorRowBackground(); bg != nil {
+			text := ansi.Truncate(shortcutPrefix(d)+d.Icon+" "+d.Name, width, "")
+			return style.Background(bg).Width(width).Render(text)
 		}
 	}
+	line := common.FilePanelCursorStyle.Render(shortcutPrefix(d)) + style.Render(d.Icon+" ") + style.Render(d.Name)
+	return padTo(line, width)
 }
 
 // shortcutPrefix is the two characters before an item. It shows the shortcut of a bookmark.

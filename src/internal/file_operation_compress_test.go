@@ -98,7 +98,11 @@ func TestZipSources(t *testing.T) {
 			}
 
 			err = zipSources(sources, totalFiles, targetZip, "", &processBar)
-
+			if tt.expectErrorValidate {
+				require.Error(t, err)
+				require.NoFileExists(t, targetZip, "the incomplete archive should be removed")
+				return
+			}
 			require.NoError(t, err, "zipSources should not return error")
 
 			zipReader, err := zip.OpenReader(targetZip)
@@ -164,18 +168,18 @@ func TestZipSourcesInvalidTarget(t *testing.T) {
 	require.Error(t, err, "zipSources should return error for invalid target")
 }
 
-func TestDefaultZipName(t *testing.T) {
-	require.Equal(t, "photos.zip", defaultZipName(filepath.Join("home", "photos")))
-	require.Equal(t, "archive.zip", defaultZipName(string(filepath.Separator)))
+func TestDefaultArchiveName(t *testing.T) {
+	require.Equal(t, "photos.zip", defaultArchiveName(filepath.Join("home", "photos"), formatZip))
+	require.Equal(t, "archive.zip", defaultArchiveName(string(filepath.Separator), formatZip))
 }
 
-func TestCheckZipName(t *testing.T) {
+func TestCheckArchiveName(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "taken.zip"), nil, 0o600))
-	require.NoError(t, checkZipName(dir, "free.zip"))
-	require.ErrorContains(t, checkZipName(dir, "taken.zip"), "already exists")
-	require.Error(t, checkZipName(dir, ""))
-	require.Error(t, checkZipName(dir, "a/b.zip"))
+	require.NoError(t, checkArchiveName(dir, "free.zip", formatZip))
+	require.ErrorContains(t, checkArchiveName(dir, "taken.zip", formatZip), "already exists")
+	require.Error(t, checkArchiveName(dir, "", formatZip))
+	require.Error(t, checkArchiveName(dir, "a/b.zip", formatZip))
 }
 
 func TestZipSourcesTopDir(t *testing.T) {

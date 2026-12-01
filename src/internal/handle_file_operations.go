@@ -56,6 +56,21 @@ func (m *model) runFileProcessor(processor processbar.FileListProcessor,
 	return finalizer(result.State, reqID)
 }
 
+func markCancelled(process *processbar.Process) {
+	process.State = processbar.Cancelled
+	process.ErrorMsg = processbar.ErrCancelled.Error()
+}
+
+// finishProcess marks a process that was not failed or cancelled as successful, and reports the end
+func finishProcess(process *processbar.Process, processBarModel *processbar.Model) {
+	if process.State == processbar.InOperation {
+		process.State = processbar.Successful
+	}
+	if process.State != processbar.Failed {
+		markProcessDone(*process, processBarModel)
+	}
+}
+
 func markProcessDone(process processbar.Process, processBarModel *processbar.Model) {
 	process.DoneTime = time.Now()
 	err := processBarModel.SendUpdateProcessMsg(process, true)
@@ -192,7 +207,8 @@ func (m *model) deleteOperation(processBarModel *processbar.Model, items []strin
 	if len(items) == 0 {
 		return NewDeleteOperationMsg(processbar.Cancelled, reqID)
 	}
-	p, err := processBarModel.SendAddProcessMsg(filepath.Base(items[0]), processbar.OpDelete, len(items), true)
+	p, err := processBarModel.SendAddProcessMsgWithDetails(filepath.Base(items[0]), processbar.OpDelete,
+		len(items), items, "", true)
 	if err != nil {
 		slog.Error("Cannot spawn a new process", "error", err)
 		return NewDeleteOperationMsg(processbar.Failed, reqID)
@@ -220,6 +236,10 @@ func makeDeleteProcessor(process processbar.Process,
 			}
 		}
 		for i, item := range items {
+			if processBarModel.IsCancelRequested(process.ID) {
+				markCancelled(&process)
+				break
+			}
 			var err error
 			if remote.IsPath(item) { //nolint:gocritic // readability
 				err = remote.RemoveAll(item)
@@ -240,10 +260,7 @@ func makeDeleteProcessor(process processbar.Process,
 			processBarModel.TrySendingUpdateProcessMsg(process)
 		}
 
-		if process.State != processbar.Failed {
-			process.State = processbar.Successful
-			markProcessDone(process, processBarModel)
-		}
+		finishProcess(&process, processBarModel)
 		return process, notProcessed
 	}
 	return processorFunction
@@ -490,9 +507,17 @@ func makePasteProcessor(process processbar.Process,
 			return process, notProcessed
 		}
 		for i, filePath := range items {
+			if processBarModel.IsCancelRequested(process.ID) {
+				markCancelled(&process)
+				break
+			}
 			errMessage, err := pasteSingleItem(filePath, panelLocation, cut, &process, processBarModel)
 
 			process.CurrentFile = filepath.Base(filePath)
+			if errors.Is(err, processbar.ErrCancelled) {
+				markCancelled(&process)
+				break
+			}
 			if err != nil {
 				process.State = processbar.Failed
 				slog.Error(errMessage, "error", err)
@@ -504,11 +529,10 @@ func makePasteProcessor(process processbar.Process,
 			}
 			processBarModel.TrySendingUpdateProcessMsg(process)
 		}
-		if process.State != processbar.Failed {
-			process.State = processbar.Successful
+		if process.State == processbar.InOperation {
 			process.Done = process.Total
-			markProcessDone(process, processBarModel)
 		}
+		finishProcess(&process, processBarModel)
 		return process, notProcessed
 	}
 	return processorFunction
@@ -527,10 +551,10 @@ func (m *model) executePasteOperation(processBarModel *processbar.Model,
 		operation = processbar.OpCopy
 	}
 
-	p, err := processBarModel.SendAddProcessMsg(
+	p, err := processBarModel.SendAddProcessMsgWithDetails(
 		filepath.Base(items[0]),
 		operation,
-		getTotalFilesCnt(items), true)
+		getTotalFilesCnt(items), items, panelLocation, true)
 	if err != nil {
 		slog.Error("Cannot spawn a new process", "error", err)
 		return NewPasteOperationMsg(processbar.Failed, reqID)
@@ -597,33 +621,10 @@ func (m *model) getExtractFileCmd() tea.Cmd {
 		slog.Error("Error unexpected file", "extension type", ext, "item", item, "error", errors.ErrUnsupported)
 		return nil
 	}
-	reqID := m.nextIoReqCnt()
-
-	slog.Debug("Submitting Extract file request", "reqID", reqID, "item", item)
-
-	return func() tea.Msg {
-		outputDir := common.FileNameWithoutExtension(item)
-		outputDir, err := renameIfDuplicate(outputDir)
-		if err != nil {
-			slog.Error("Error while renaming for duplicates", "error", err)
-			return NewExtractOperationMsg(processbar.Failed, reqID)
-		}
-
-		err = os.MkdirAll(
-			outputDir,
-			utils.ExtractedDirMode,
-		)
-		if err != nil {
-			slog.Error("Error while making directory for extracting files", "error", err)
-			return NewExtractOperationMsg(processbar.Failed, reqID)
-		}
-		err = extractCompressFile(item, outputDir, &m.processBarModel)
-		if err != nil {
-			slog.Error("Error extract file", "error", err)
-			return NewExtractOperationMsg(processbar.Failed, reqID)
-		}
-		return NewExtractOperationMsg(processbar.Successful, reqID)
+	if m.askArchivePassword(item, true) {
+		return nil
 	}
+	return m.extractArchiveCmd(item, false)
 }
 
 func checkFileReadable(filename string) error {
@@ -714,8 +715,10 @@ func NewViewerActionMsg(action string) ViewerActionMsg { return ViewerActionMsg{
 // ApplyToModel asks for confirmation to copy or move the items to the requested panel
 func (msg ViewerActionMsg) ApplyToModel(m *model) tea.Cmd {
 	verb, num, hasNum := strings.Cut(msg.action, ":")
-	cut := strings.HasPrefix(verb, "move")
+	cut := strings.HasPrefix(verb, "move") || verb == "do-move"
 	switch {
+	case hasNum && (verb == "do-copy" || verb == "do-move") && len(num) == 1 && num[0] >= '0' && num[0] <= '9':
+		return m.getTransferToPanelCmd((int(num[0]-'0')+9)%10, cut) //nolint:mnd // key 0 is the tenth panel
 	case !hasNum && (verb == "copy-next" || verb == "move-next"):
 		m.askTransferToNextPanel(cut)
 	case hasNum && (verb == "copy" || verb == "move") && len(num) == 1 && num[0] >= '0' && num[0] <= '9':
@@ -1074,29 +1077,16 @@ func (m *model) openDirectoryWithEditor() tea.Cmd {
 // TODO: This is also an IO operations, do it via tea.Cmd
 func (m *model) copyPath() {
 	panel := m.getFocusedFilePanel()
-	if panel.Empty() {
+	title := "Copy the current directory path?"
+	if count := panel.SelectedCount(); count > 0 {
+		title = fmt.Sprintf("Copy %d paths?", count)
+	}
+	if m.pathsInGitRepo(m.pathsToCopy(panel)) {
+		m.showNotify(title, "Absolute, name, full name, or git-relative", notify.CopyPathAction)
 		return
 	}
-	count := max(panel.SelectedCount(), 1)
-	m.showNotify(fmt.Sprintf("Copy %d paths?", count),
-		"Absolute, name, full name, or git-relative", notify.CopyPathAction)
-}
-
-// pathForUser turns the encoded remote locations into the user@host:/path form
-func pathForUser(paths string) string {
-	lines := strings.Split(paths, "\n")
-	for i, p := range lines {
-		lines[i] = remote.Label(p)
-	}
-	return strings.Join(lines, "\n")
-}
-
-// TODO: This is also an IO operations, do it via tea.Cmd
-func (m *model) copyPWD() {
-	panel := m.getFocusedFilePanel()
-	if err := m.writeClipboard(pathForUser(panel.Location)); err != nil {
-		slog.Error("Error while copy present working directory", "error", err)
-	}
+	m.showNotify(title, "Absolute, name, or full name", notify.CopyPathAction)
+	m.notifyModel.SetNoGit()
 }
 
 func (m *model) writeClipboard(text string) error {

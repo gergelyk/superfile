@@ -23,7 +23,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       1,
 				State:       Cancelled,
 			},
-			expected: icon.CompressFile + icon.Space + "Compressing cancelled : File already exists",
+			expected: "00:00:00 " + icon.CompressFile + icon.Space + "Compress cancelled: File already exists",
 		},
 		{
 			name: "Failed without error Msg",
@@ -33,7 +33,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       1,
 				State:       Failed,
 			},
-			expected: icon.CompressFile + icon.Space + "Compressing failed : ",
+			expected: "00:00:00 " + icon.CompressFile + icon.Space + "Compress failed: ",
 		},
 		{
 			name: "Error message during operations",
@@ -44,7 +44,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       1,
 				State:       InOperation,
 			},
-			expected: icon.CompressFile + icon.Space + "Compressing file.txt",
+			expected: "00:00:00 " + icon.CompressFile + icon.Space + "Compressing: file.txt",
 		},
 		{
 			name: "Single file during operation",
@@ -54,7 +54,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       1,
 				State:       InOperation,
 			},
-			expected: icon.Copy + icon.Space + "Copying file.txt",
+			expected: "00:00:00 " + icon.Copy + icon.Space + "Copying: file.txt",
 		},
 		{
 			name: "Multiple files during operation",
@@ -64,7 +64,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       10,
 				State:       InOperation,
 			},
-			expected: icon.Delete + icon.Space + "Deleting file2.txt",
+			expected: "00:00:00 " + icon.Delete + icon.Space + "Deleting: file2.txt",
 		},
 		{
 			name: "Multiple files after completion",
@@ -74,7 +74,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       5,
 				State:       Successful,
 			},
-			expected: icon.Copy + icon.Space + "Copied 5 files",
+			expected: "00:00:00 " + icon.Copy + icon.Space + "Copied: 5 files",
 		},
 		{
 			name: "Single file after completion",
@@ -84,7 +84,7 @@ func TestGetDisplayName(t *testing.T) {
 				Total:       1,
 				State:       Successful,
 			},
-			expected: icon.Delete + icon.Space + "Deleted file.txt",
+			expected: "00:00:00 " + icon.Delete + icon.Space + "Deleted: file.txt",
 		},
 	}
 
@@ -93,4 +93,19 @@ func TestGetDisplayName(t *testing.T) {
 			assert.Equal(t, tt.expected, tt.process.GetDisplayName())
 		})
 	}
+}
+
+func TestDetails(t *testing.T) {
+	p := Process{
+		Operation: OpCut,
+		State:     Successful,
+		Total:     2,
+		Done:      2,
+		Sources:   []string{"/a/one", "/a/two"},
+		Dest:      "/b",
+	}
+	d := p.Details()
+	assert.Contains(t, d, "Operation: Move")
+	assert.Contains(t, d, "/a/one\n/a/two")
+	assert.Contains(t, d, "To:\n/b")
 }

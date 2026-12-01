@@ -161,6 +161,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.FocusOnClipboard,
+			description:    "Focus clipboard (c: copied, x: cut)",
+			hotkeyWorkType: globalType,
+		},
+		{
 			subTitle: "Panel movement",
 		},
 		{
@@ -200,7 +205,7 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		},
 		{
 			hotkey:         common.Hotkeys.HomeDirectory,
-			description:    "Home directory",
+			description:    "Home directory, then the root",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -282,6 +287,16 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.AddToClipboard,
+			description:    "Add to clipboard",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.RemoveFromClipboard,
+			description:    "Remove from clipboard (clipboard pane)",
+			hotkeyWorkType: globalType,
+		},
+		{
 			hotkey:         common.Hotkeys.CutItems,
 			description:    "Cut",
 			hotkeyWorkType: globalType,
@@ -323,12 +338,7 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		},
 		{
 			hotkey:         common.Hotkeys.CopyPath,
-			description:    "Copy path",
-			hotkeyWorkType: globalType,
-		},
-		{
-			hotkey:         common.Hotkeys.CopyPWD,
-			description:    "Copy current directory path",
+			description:    "Copy selected paths or current directory path",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -337,8 +347,13 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: normalType,
 		},
 		{
+			hotkey:         common.Hotkeys.BackupItem,
+			description:    "Back up a file or directory (.bXY), or restore a backup",
+			hotkeyWorkType: normalType,
+		},
+		{
 			hotkey:         common.Hotkeys.CompressFile,
-			description:    "Compress to .zip",
+			description:    "Create archive (zip, tar, tgz, 7z)",
 			hotkeyWorkType: normalType,
 		},
 		{
@@ -348,7 +363,7 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		},
 		{
 			hotkey:         common.Hotkeys.ServeHTML,
-			description:    "Open the HTML file under the cursor in the browser, through a local web server",
+			description:    "Open the HTML file under the cursor in a viewer window, through a local web server",
 			hotkeyWorkType: normalType,
 		},
 		{
@@ -373,7 +388,7 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		},
 		{
 			hotkey:         common.Hotkeys.GenerateThumbnails,
-			description:    "Generate thumbnails (.thumbs) of the selected images",
+			description:    "Generate thumbnails (.thumbs) of the selected images, or of all images in the directory if none are selected",
 			hotkeyWorkType: normalType,
 		},
 		{

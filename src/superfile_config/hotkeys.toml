@@ -43,6 +43,7 @@ toggle_reverse_sort = ['t', '']
 #-- Focus Manipulation
 focus_on_metadata = ['m', '']
 focus_on_process_bar = ['p', '']
+focus_on_clipboard = ['c', '']
 focus_on_sidebar = ['b', '']
 
 #-- File/Dir Creation/Renaming
@@ -53,6 +54,8 @@ file_panel_item_rename_case = ['R', '']
 
 #-- Main File Operations
 copy_items = ['ctrl+c', '']
+add_to_clipboard = ['+', '']
+remove_from_clipboard = ['-', '']
 cut_items = ['ctrl+x', '']
 delete_items = ['ctrl+d', 'delete', '']
 paste_items = ['ctrl+v', '']
@@ -63,6 +66,7 @@ move_to_next_panel = ['f6', '']
 
 #-- Archive Manipulation
 compress_file = ['ctrl+z', '']
+backup_item = ['ctrl+b', '']
 extract_file = ['ctrl+e', '']
 
 #-- Editor Actions
@@ -72,14 +76,13 @@ choose_column_property = ['\', '']
 generate_products = ['ctrl+g', '']
 generate_thumbnails = ['ctrl+t', '']
 open_docker = ['d', '']
-verify_file = ['g', '']
+verify_file = ['G', '']
 open_file_with_editor = ['e', '']
 view_file = ['f3', 'v']
 serve_html = ['V', '']
 
 #-- Other Actions
 copy_path = ['P', '']
-copy_present_working_directory = ['c', '']
 open_command_line = [':', '']
 open_help_menu = ['?', '']
 open_keyboard_map = ['f1', '']
@@ -98,7 +101,7 @@ toggle_footer = ['F', '']
 # Note: These hotkeys can override all hotkeys.
 
 confirm_typing = ['enter', '']
-cancel_typing = ['esc', 'ctrl+c']
+cancel_typing = ['esc', '']
 
 ###############################################################################
 #                            Mode-Specific Hotkeys                            #
@@ -109,7 +112,7 @@ cancel_typing = ['esc', 'ctrl+c']
 
 #-- Normal Mode Actions
 parent_directory = ['h', 'left', 'backspace']
-home_directory = ['~', '']
+home_directory = ['`', '']
 search_bar = ['/', '']
 
 #-- Selection Mode Actions

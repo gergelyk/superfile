@@ -138,7 +138,7 @@ func SetSelectHandler(fn func(toggle bool) bool) {
 var actionHandler func(action string) //nolint:gochecknoglobals // shared app state
 
 // SetActionHandler sets the function called when a copy or move key is pressed in a viewer
-// window. The action is "copy-next", "move-next", "copy:N" or "move:N", where N is a panel number.
+// window. The action is "copy-next", "move-next", "do-copy:N" or "do-move:N", where N is a panel number.
 func SetActionHandler(fn func(action string)) {
 	mu.Lock()
 	actionHandler = fn
@@ -447,9 +447,11 @@ func renderBody(path, rawURL string) (string, error) {
 		raw := highlight(name, string(data))
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, data, "", "    "); err != nil {
-			return raw, nil
+			return viewLabel("original (not valid JSON, cannot be re-formatted)") + raw, nil
 		}
-		return toggled(highlight(name, pretty.String()), raw), nil
+		return toggled(
+			viewLabel("re-formatted (Tab: show original)")+highlight(name, pretty.String()),
+			viewLabel("original (Tab: show re-formatted)")+raw), nil
 	case kindImage, kindText, kindPDF:
 	}
 
@@ -504,6 +506,11 @@ func toggled(rendered, source string) string {
 	return `<div id="rendered">` + rendered + `</div><div id="source" hidden>` + source + `</div>` + toggleScript
 }
 
+// viewLabel tells which version of the content is shown
+func viewLabel(text string) string {
+	return `<div class="viewlabel">` + html.EscapeString(text) + `</div>`
+}
+
 // jsonData embeds raw text so that scripts can read it without escaping issues.
 func jsonData(s string) string {
 	b, _ := json.Marshal(s)
@@ -545,6 +552,7 @@ body.has-map main{padding-right:130px}
 #search{position:fixed;bottom:0;left:0;right:0;padding:8px;background:#161b22;border-top:1px solid #30363d}
 #search input{width:100%;box-sizing:border-box;padding:6px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:4px}
 .err{color:#f85149}
+.viewlabel{display:none}
 #outline{font:14px/1.6 monospace;max-width:900px}
 #outline .hint,#outline .none{color:#8b949e;margin-bottom:8px;font-family:sans-serif;font-size:13px}
 #outline .it{padding:1px 8px;border-radius:4px;cursor:pointer;white-space:pre;overflow:hidden;text-overflow:ellipsis}
@@ -632,6 +640,20 @@ const badge = document.createElement('span');
 badge.style.cssText = 'margin-left:16px;padding:1px 8px;border-radius:10px;font-size:12px';
 badge.hidden = true;
 document.querySelector('header').firstChild.after(badge);
+const ver = document.createElement('span');
+ver.style.cssText = 'margin-left:8px;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:bold;color:#fff';
+ver.hidden = true;
+badge.after(ver);
+const syncVer = () => {
+  const l = [...document.querySelectorAll('.viewlabel')].find(x => !x.closest('[hidden]'));
+  ver.hidden = !l;
+  if (!l) return;
+  const re = l.textContent.startsWith('re-formatted');
+  ver.textContent = re ? 're-formatted' : 'original';
+  ver.style.background = re ? '#1f6feb' : '#9a6700';
+};
+syncVer();
+addEventListener('viewchange', syncVer);
 const sync = toggle => fetch('/select/` + token + `?toggle=' + toggle, {method: 'POST'}).then(r => r.ok ? r.text() : null).then(t => {
   if (t === null) return;
   badge.hidden = false;
@@ -648,11 +670,32 @@ addEventListener('keydown', e => {
   if (e.key === 'F5' || e.key === 'F6') {
     e.preventDefault();
     act((e.key === 'F5' ? 'copy' : 'move') + '-next');
-  } else if (m && (e.ctrlKey || e.shiftKey)) {
+  } else if (m && e.shiftKey && !e.ctrlKey) {
     e.preventDefault();
-    act((e.ctrlKey ? 'copy:' : 'move:') + m[1]);
+    transferDialog(m[1]);
   }
 });
+let dlg = null;
+const transferDialog = n => {
+  if (dlg) dlg.remove();
+  dlg = document.createElement('div');
+  dlg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:99999';
+  dlg.innerHTML = '<div style="background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:20px 28px;font:16px sans-serif;text-align:center">' +
+    'Transfer to panel ' + n + '<br><br><strong>[c]</strong> copy &nbsp; <strong>[m]</strong> move &nbsp; <strong>[q/esc]</strong> cancel</div>';
+  document.body.appendChild(dlg);
+  const onKey = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const k = e.key.toLowerCase();
+    if (k !== 'c' && k !== 'm' && k !== 'q' && k !== 'escape') return;
+    removeEventListener('keydown', onKey, true);
+    dlg.remove();
+    dlg = null;
+    if (k === 'c' || k === 'm') fetch('/action/` + token + `?a=' + (k === 'c' ? 'do-copy:' : 'do-move:') + n, {method: 'POST'});
+  };
+  addEventListener('keydown', onKey, true);
+};
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const d = {ArrowUp: -1, ArrowDown: 1}[e.key];
@@ -902,13 +945,9 @@ try {
 }
 </script>`
 
-// launch opens url in an app-style browser window when one is available,
-// falling back to the system default opener.
-func launch(url string) error { return launchBrowser(url, true) }
-
-// launchBrowser opens url in the browser. With appWindow, a Chromium based browser shows it
-// without the toolbars, if there is one.
-func launchBrowser(url string, appWindow bool) error {
+// launch opens url in its own app-style window (no tabs or toolbars) when a Chromium based browser is
+// available, falling back to the system default opener.
+func launch(url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -917,9 +956,6 @@ func launchBrowser(url string, appWindow bool) error {
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
 		for _, b := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"} {
-			if !appWindow {
-				break
-			}
 			if p, err := exec.LookPath(b); err == nil {
 				cmd = exec.Command(p, "--app="+url)
 				break

@@ -141,17 +141,26 @@ func (h Host) Target() string {
 	return "ssh:" + h.User + "@" + h.Addr + ":" + strconv.Itoa(h.Port)
 }
 
-// Label returns a short human readable form of an encoded location
+// Label returns the human readable URL of an encoded location, e.g. "ssh://me@example.com:22:/home/me",
+// "webdav://me@example.com:80/home" or "docker://web-1:/etc". Other paths are returned as they are.
 func Label(p string) string {
 	h, rel, ok := Split(p)
 	if !ok {
 		return p
 	}
-	if h.IsDocker() {
-		return segmentDocker + h.Addr + ":" + rel
+	switch {
+	case h.IsDocker():
+		return "docker://" + h.Addr + ":" + rel
+	case h.IsWebDAV():
+		scheme := "webdav://"
+		if h.Scheme == SchemeHTTPS {
+			scheme = "webdavs://"
+		}
+		s := h.Addr + ":" + strconv.Itoa(h.Port)
+		if h.User != "" {
+			s = h.User + "@" + s
+		}
+		return scheme + s + rel
 	}
-	if h.IsWebDAV() {
-		return h.Scheme + "://" + h.Addr + rel
-	}
-	return h.User + "@" + h.Addr + ":" + rel
+	return "ssh://" + h.User + "@" + h.Addr + ":" + strconv.Itoa(h.Port) + ":" + rel
 }

@@ -26,8 +26,9 @@ func TestPinnedItemRenameUsesStoredNameWithoutVisualIcon(t *testing.T) {
 		nil,
 		[]string{utils.SidebarSectionPinned},
 	)
-	require.Len(t, sidebar.directories, 1)
-	visualIcon := sidebar.directories[0].Icon
+	require.Len(t, sidebar.directories, 2)
+	sidebar.cursor = 1
+	visualIcon := sidebar.directories[1].Icon
 	require.NotEmpty(t, visualIcon)
 
 	sidebar.PinnedItemRename()
@@ -52,8 +53,9 @@ func TestConfirmSidebarRenameDoesNotPersistVisualIcon(t *testing.T) {
 		nil,
 		[]string{utils.SidebarSectionPinned},
 	)
-	require.Len(t, sidebar.directories, 1)
-	visualIcon := sidebar.directories[0].Icon
+	require.Len(t, sidebar.directories, 2)
+	sidebar.cursor = 1
+	visualIcon := sidebar.directories[1].Icon
 	require.NotEmpty(t, visualIcon)
 
 	const replacementName = "renamed-project"

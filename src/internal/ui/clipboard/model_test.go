@@ -39,14 +39,14 @@ func TestClipboardRender_Empty(t *testing.T) {
 	m := &Model{}
 	m.SetDimensions(15+len(items[0]), 6)
 	t.Run("Empty", func(t *testing.T) {
-		out := ansi.Strip(m.Render())
+		out := ansi.Strip(m.Render(false))
 		assert.Contains(t, out, common.ClipboardNoneText)
 	})
 
 	utils.CreateFiles(items[0])
 	t.Run("Single Item", func(t *testing.T) {
 		m.SetItems([]string{items[0]})
-		out := ansi.Strip(m.Render())
+		out := ansi.Strip(m.Render(false))
 		assert.NotContains(t, out, common.ClipboardNoneText)
 		assert.Contains(t, out, items[0])
 		assert.NotContains(t, out, items[1])
@@ -55,7 +55,7 @@ func TestClipboardRender_Empty(t *testing.T) {
 	utils.CreateFiles(items[1])
 	t.Run("Only two items exist, rest don't", func(t *testing.T) {
 		m.SetItems(items)
-		out := ansi.Strip(m.Render())
+		out := ansi.Strip(m.Render(false))
 		assert.NotContains(t, out, common.ClipboardNoneText)
 		assert.Contains(t, out, items[0])
 		assert.Contains(t, out, items[1])
@@ -67,7 +67,7 @@ func TestClipboardRender_Empty(t *testing.T) {
 	utils.CreateFiles(items[2:]...)
 	t.Run("Overflow", func(t *testing.T) {
 		m.SetItems(items)
-		out := ansi.Strip(m.Render())
+		out := ansi.Strip(m.Render(false))
 		assert.NotContains(t, out, common.ClipboardNoneText)
 		for i := range 3 {
 			assert.Contains(t, out, items[i])
@@ -86,4 +86,21 @@ func TestPruneInaccessibleItemsAndGet(t *testing.T) {
 	assert.Equal(t, files, m.PruneInaccessibleItemsAndGet())
 	require.NoError(t, os.Remove(files[1]))
 	assert.Equal(t, []string{files[0]}, m.PruneInaccessibleItemsAndGet())
+}
+
+func TestCursorRemoveAndMode(t *testing.T) {
+	m := &Model{}
+	m.SetDimensions(60, 8)
+	m.AddUnique("/a", "/b", "/a", "/c")
+	assert.Equal(t, 3, m.Len())
+	m.ListDown()
+	m.RemoveSelected()
+	assert.Equal(t, []string{"/a", "/c"}, m.GetItems())
+	m.ListDown()
+	m.ListDown()
+	m.RemoveSelected()
+	assert.Equal(t, []string{"/a"}, m.GetItems())
+	assert.Contains(t, ansi.Strip(m.Render(false)), "Clipboard (Copied)")
+	m.SetCut(true)
+	assert.Contains(t, ansi.Strip(m.Render(false)), "Clipboard (Cut)")
 }

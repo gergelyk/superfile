@@ -117,6 +117,9 @@ func testBasicPromptFunctionality(t *testing.T, dir1 string) {
 	t.Run("Model closing", func(t *testing.T) {
 		m := defaultTestModel(dir1)
 		for _, key := range common.Hotkeys.CancelTyping {
+			if key == "" {
+				continue
+			}
 			TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenSPFPrompt[0]))
 			assert.True(t, m.promptModal.IsOpen())
 			TeaUpdate(m, utils.TeaRuneKeyMsg(key))

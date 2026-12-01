@@ -104,3 +104,18 @@ func TestModelSetDimenstions(t *testing.T) {
 	assert.Equal(t, minHeight, m.height, "Min value should be set")
 	assert.Equal(t, minWidth+1, m.width, "Given value should be set")
 }
+
+func TestCancelSelected(t *testing.T) {
+	m := New()
+	assert.False(t, m.CancelSelected())
+
+	copying := NewProcess("copy", "a", OpCopy, 1)
+	require.NoError(t, m.AddProcess(copying))
+	assert.False(t, m.IsCancelRequested("copy"))
+	assert.True(t, m.CancelSelected())
+	assert.True(t, m.IsCancelRequested("copy"))
+
+	m = New()
+	require.NoError(t, m.AddProcess(NewProcess("extract", "a", OpExtract, 1)))
+	assert.False(t, m.CancelSelected())
+}

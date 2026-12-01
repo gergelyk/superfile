@@ -27,9 +27,34 @@ func (op OperationType) GetIcon() string {
 	case OpExtract:
 		return icon.ExtractFile
 	case OpCreate:
-		return icon.InOperation
+		return icon.NewFile
 	default:
 		return icon.InOperation
+	}
+}
+
+// Cancellable tells if a running operation can be stopped by the user
+func (op OperationType) Cancellable() bool {
+	return op != OpExtract
+}
+
+// GetName returns the short name of the operation
+func (op OperationType) GetName() string {
+	switch op {
+	case OpCopy:
+		return "Copy"
+	case OpCut:
+		return "Move"
+	case OpDelete:
+		return "Delete"
+	case OpCompress:
+		return "Compress"
+	case OpExtract:
+		return "Extract"
+	case OpCreate:
+		return "Create"
+	default:
+		return "Process"
 	}
 }
 

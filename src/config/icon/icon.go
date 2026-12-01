@@ -28,6 +28,7 @@ var (
 	Copy         = "\U000f018f" // Printable Rune : "󰆏"
 	Cut          = "\U000f0190" // Printable Rune : "󰆐"
 	Delete       = "\U000f01b4" // Printable Rune : "󰆴"
+	NewFile      = "\U000f0224" // Printable Rune : "󰈤"
 
 	// other
 	Cursor          = "\uf054"     // Printable Rune : ""
@@ -37,7 +38,7 @@ var (
 	CheckboxChecked = "\U000f0856" // Printable Rune : "󰡖"
 	Error           = "\uf530"     // Printable Rune : ""
 	Warn            = "\uf071"     // Printable Rune : ""
-	Done            = "\uf4a4"     // Printable Rune : ""
+	Done            = "\u2714"     // Printable Rune : "✔"
 	InOperation     = "\U000f0954" // Printable Rune : "󰥔"
 	Directory       = "\uf07b"     // Printable Rune : ""
 	Search          = "\ue68f"     // Printable Rune : ""

@@ -128,7 +128,7 @@ func (m *Model) HandleSPFActionResults(success bool, msg string) {
 func (m *Model) Render() string {
 	r := ui.PromptRenderer(m.maxHeight, m.width)
 	r.SetBorderTitle(m.headline + " " + modeString(m.shellMode))
-	r.AddLines(" " + m.textInput.View())
+	r.AddLines(" " + common.ViewInput(m.textInput))
 
 	if !m.shellMode {
 		// To make sure its added one time only per render call

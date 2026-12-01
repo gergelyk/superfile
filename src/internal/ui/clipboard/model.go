@@ -12,11 +12,14 @@ import (
 	"github.com/yorukot/superfile/src/internal/ui"
 )
 
+const minFullTitleWidth = 30
+
 // The fact that its visible in UI or not, is controlled by the main model
 type Model struct {
 	width  int
 	height int
 	items  copyItems
+	cursor int
 }
 
 // Copied items
@@ -30,38 +33,93 @@ func (m *Model) SetDimensions(width int, height int) {
 	m.height = height
 }
 
-func (m *Model) Render() string {
-	r := ui.ClipboardRenderer(m.height, m.width)
+func (m *Model) Render(focused bool) string {
+	mode := "Copied"
+	if m.items.cut {
+		mode = "Cut"
+	}
+	title := "Clipboard (" + mode + ")"
+	if m.width < minFullTitleWidth {
+		title = mode
+	}
+	r := ui.ClipboardRenderer(m.height, m.width, focused, title)
 	viewHeight := m.height - common.BorderPadding
 	viewWidth := m.width - common.InnerPadding
-	if len(m.items.items) == 0 {
-		// TODO move this to a string
+	total := len(m.items.items)
+	if total == 0 {
 		r.AddLines("", common.ClipboardNoneText)
-	} else {
-		for i := 0; i < len(m.items.items) && i < viewHeight; i++ {
-			if i == viewHeight-1 && i != len(m.items.items)-1 {
-				// Last Entry we can render, but there are more that one left
-				r.AddLines(strconv.Itoa(len(m.items.items)-i) + " items left....")
-			} else {
-				// TODO: Avoid Lstat during render for performance
-				// Add IsDir/IsLink information in the item type or
-				// better use filepanel's Element strcut as-is
-				lstat := os.Lstat
-				if remote.IsPath(m.items.items[i]) {
-					lstat = remote.LstatCached
-				}
-				fileInfo, err := lstat(m.items.items[i])
-				if err != nil {
-					slog.Error("Clipboard render function get item state ", "error", err)
-					continue
-				}
-				isLink := fileInfo.Mode()&os.ModeSymlink != 0
-				r.AddLines(common.ClipboardPrettierName(m.items.items[i],
-					viewWidth, fileInfo.IsDir(), isLink, false))
-			}
+		return r.Render()
+	}
+	m.clampCursor()
+	start := 0
+	if m.cursor >= viewHeight-1 {
+		start = m.cursor - viewHeight + 2 //nolint:mnd // keep room for the overflow line
+	}
+	if total-start <= viewHeight {
+		start = max(0, total-viewHeight)
+	}
+	for i := start; i < total && i < start+viewHeight; i++ {
+		if i == start+viewHeight-1 && i != total-1 {
+			r.AddLines(strconv.Itoa(total-i) + " items left....")
+			continue
 		}
+		// TODO: Avoid Lstat during render for performance
+		lstat := os.Lstat
+		if remote.IsPath(m.items.items[i]) {
+			lstat = remote.LstatCached
+		}
+		isDir, isLink := false, false
+		fileInfo, err := lstat(m.items.items[i])
+		if err != nil {
+			slog.Error("Clipboard render function get item state ", "error", err)
+			if !focused {
+				continue
+			}
+		} else {
+			isLink = fileInfo.Mode()&os.ModeSymlink != 0
+			isDir = fileInfo.IsDir()
+		}
+		r.AddLines(common.ClipboardPrettierName(m.items.items[i],
+			viewWidth, isDir, isLink, focused && i == m.cursor))
 	}
 	return r.Render()
+}
+
+func (m *Model) clampCursor() {
+	m.cursor = max(0, min(m.cursor, len(m.items.items)-1))
+}
+
+func (m *Model) ListUp() {
+	m.cursor--
+	m.clampCursor()
+}
+
+func (m *Model) ListDown() {
+	m.cursor++
+	m.clampCursor()
+}
+
+// RemoveSelected drops the item under the cursor
+func (m *Model) RemoveSelected() {
+	if len(m.items.items) == 0 {
+		return
+	}
+	m.clampCursor()
+	m.items.items = slices.Delete(m.items.items, m.cursor, m.cursor+1)
+	m.clampCursor()
+}
+
+func (m *Model) SetCut(cut bool) {
+	m.items.cut = cut
+}
+
+// AddUnique appends locations that are not in the clipboard yet
+func (m *Model) AddUnique(locations ...string) {
+	for _, l := range locations {
+		if !slices.Contains(m.items.items, l) {
+			m.items.items = append(m.items.items, l)
+		}
+	}
 }
 
 func (m *Model) IsCut() bool {

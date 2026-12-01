@@ -35,23 +35,18 @@ var defaultSectionSlice = []string{ //nolint: gochecknoglobals // This is more l
 	utils.SidebarSectionHome, utils.SidebarSectionPinned, utils.SidebarSectionDisks,
 }
 
-// superfile logo + blank line + search bar
-const sideBarInitialHeight = 1
-
 // UI dimension constants for sidebar
 const (
 	defaultJumpScrollSize = 5
 
-	// searchBarPadding is the total padding for search bar (borders + prompt + extra char)
-	searchBarPadding = 7 // 2 (borders) + 2 (indent, like the rows) + 2 (prompt) + 1 (extra char)
-
-	directoryCapacityForDividers = 2
-
-	// dividerDirHeight is the default height when no height is available
-	dividerDirHeight = 3
+	// dividerDirHeight is the number of lines of a divider: an empty line and the title
+	dividerDirHeight = 2
 
 	minHeight = 5
 	minWidth  = 7
+
+	// columnGap is the width of the separator between the columns
+	columnGap = 3
 )
 
 const (

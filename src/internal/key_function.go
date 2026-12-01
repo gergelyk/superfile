@@ -14,6 +14,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/ui/spferror"
 
 	"github.com/yorukot/superfile/src/internal/ui/notify"
+	"github.com/yorukot/superfile/src/internal/ui/processbar"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -34,6 +35,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.processBarModel.ListUp()
 		case metadataFocus:
 			m.fileMetaData.ListUp()
+		case clipboardFocus:
+			m.clipboard.ListUp()
 		case nonePanelFocus:
 			m.getFocusedFilePanel().ListUp()
 		}
@@ -47,6 +50,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.processBarModel.ListDown()
 		case metadataFocus:
 			m.fileMetaData.ListDown()
+		case clipboardFocus:
+			m.clipboard.ListDown()
 		case nonePanelFocus:
 			m.getFocusedFilePanel().ListDown()
 		}
@@ -57,7 +62,7 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.getFocusedFilePanel().JumpUp()
 		case sidebarFocus:
 			m.sidebarModel.JumpUp()
-		case processBarFocus, metadataFocus:
+		case processBarFocus, metadataFocus, clipboardFocus:
 		}
 
 	case slices.Contains(common.Hotkeys.ListJumpDown, msg):
@@ -66,7 +71,7 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.getFocusedFilePanel().JumpDown()
 		case sidebarFocus:
 			m.sidebarModel.JumpDown()
-		case processBarFocus, metadataFocus:
+		case processBarFocus, metadataFocus, clipboardFocus:
 		}
 
 	case slices.Contains(common.Hotkeys.PageUp, msg):
@@ -77,8 +82,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.getFocusedFilePanel().PgUp()
 		case sidebarFocus:
 			m.sidebarModel.SectionUp()
-		case processBarFocus:
-			// The process bar has no page scrolling.
+		case processBarFocus, clipboardFocus:
+			// These have no page scrolling.
 		}
 
 	case slices.Contains(common.Hotkeys.PageDown, msg):
@@ -89,8 +94,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			m.getFocusedFilePanel().PgDown()
 		case sidebarFocus:
 			m.sidebarModel.SectionDown()
-		case processBarFocus:
-			// The process bar has no page scrolling.
+		case processBarFocus, clipboardFocus:
+			// These have no page scrolling.
 		}
 
 	case m.focusPanel == nonePanelFocus && m.panelNumberKey(msg):
@@ -99,7 +104,7 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		switch m.focusPanel {
 		case nonePanelFocus:
 			m.fileModel.NextFilePanel()
-		case processBarFocus, metadataFocus:
+		case processBarFocus, metadataFocus, clipboardFocus:
 			m.setRegionFocus(nonePanelFocus)
 		case sidebarFocus:
 			m.focusOnSideBar()
@@ -151,6 +156,16 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.FocusOnMetaData, msg):
 		return m.focusOnMetadata()
 
+	case slices.Contains(common.Hotkeys.FocusOnClipboard, msg):
+		if m.focusPanel == clipboardFocus {
+			m.clipboard.SetCut(false)
+			return nil
+		}
+		return m.focusOnClipboard()
+
+	case slices.Contains(common.Hotkeys.AddToClipboard, msg):
+		m.addToClipboard()
+
 	case slices.Contains(common.Hotkeys.PasteItems, msg):
 		return m.getPasteItemCmd()
 
@@ -178,6 +193,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.ToggleFooter, msg):
 		return m.toggleFooterController()
 
+	case slices.Contains(common.Hotkeys.BackupItem, msg):
+		return m.backupOrRestore()
 	case slices.Contains(common.Hotkeys.ExtractFile, msg):
 		return m.getExtractFileCmd()
 
@@ -299,6 +316,14 @@ func (m *model) unfocusedFilePanelKey(msg string) tea.Cmd {
 		m.metadataKey(msg)
 		return nil
 	}
+	if m.focusPanel == processBarFocus {
+		m.processBarKey(msg)
+		return nil
+	}
+	if m.focusPanel == clipboardFocus {
+		m.clipboardKey(msg)
+		return nil
+	}
 	if m.focusPanel != sidebarFocus {
 		return nil
 	}
@@ -317,10 +342,48 @@ func (m *model) unfocusedFilePanelKey(msg string) tea.Cmd {
 			m.askUnpinSelected()
 		}
 	}
-	if slices.Contains(common.Hotkeys.SearchBar, msg) {
-		m.sidebarSearchBarFocus()
-	}
 	return cmd
+}
+
+// clipboardKey removes the item under the cursor, or switches the clipboard between copy and cut
+func (m *model) clipboardKey(msg string) {
+	switch {
+	case slices.Contains(common.Hotkeys.RemoveFromClipboard, msg):
+		m.clipboard.RemoveSelected()
+	case msg == "x":
+		m.clipboard.SetCut(true)
+	}
+}
+
+// addToClipboard adds the selected items, or the item under the cursor, keeping the current clipboard content
+func (m *model) addToClipboard() {
+	panel := m.getFocusedFilePanel()
+	if m.focusPanel != nonePanelFocus || panel.Empty() {
+		return
+	}
+	if panel.SelectedCount() > 0 {
+		m.clipboard.AddUnique(panel.GetSelectedLocationsSortedAsVisible()...)
+		return
+	}
+	m.clipboard.AddUnique(panel.GetFocusedItem().Location)
+}
+
+// processBarKey shows the details of the selected process, or stops it
+func (m *model) processBarKey(msg string) {
+	switch {
+	case slices.Contains(common.Hotkeys.Confirm, msg):
+		if p, ok := m.processBarModel.SelectedProcess(); ok {
+			m.showNotify("Process details", p.Details(), notify.NoAction)
+			m.notifyModel.SetWide()
+		}
+	case slices.Contains(common.Hotkeys.CutItems, msg):
+		if p, ok := m.processBarModel.SelectedProcess(); ok && p.State == processbar.InOperation {
+			if !m.processBarModel.CancelSelected() {
+				m.showNotify("Cannot cancel", p.Operation.GetName()+" cannot be stopped once started",
+					notify.NoAction)
+			}
+		}
+	}
 }
 
 func (m *model) filePanelSelectModeKey(msg string) tea.Cmd {
@@ -387,8 +450,6 @@ func (m *model) filePanelNormalModeKey(msg string) tea.Cmd {
 		m.searchBarFocus()
 	case slices.Contains(common.Hotkeys.CopyPath, msg):
 		m.copyPath()
-	case slices.Contains(common.Hotkeys.CopyPWD, msg):
-		m.copyPWD()
 	}
 	return nil
 }
@@ -398,18 +459,10 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 	switch {
 	case slices.Contains(common.Hotkeys.CancelTyping, msg):
 		m.cancelTypingModal()
-	//nolint:goconst // key name literal
-	case m.typingModal.zipSources != nil && (msg == "tab" || msg == "shift+tab" || msg == "up" || msg == "down"):
-		m.typingModal.topDirFocused = !m.typingModal.topDirFocused
-	case m.typingModal.topDirFocused && isSpaceKey(msg):
-		m.typingModal.zipTopDir = !m.typingModal.zipTopDir
 	case slices.Contains(common.Hotkeys.ConfirmTyping, msg):
 		if m.typingModal.pinLocation != "" {
 			m.confirmPinName()
 			return nil
-		}
-		if m.typingModal.zipSources != nil {
-			return m.confirmZipName()
 		}
 		if m.typingModal.md5Sources != nil {
 			return m.confirmMD5Name()
@@ -469,6 +522,8 @@ func (m *model) handleNotifyModelCancel(action notify.ConfirmActionType) tea.Cmd
 		m.pendingUnpin = ""
 	case notify.UnmountAction:
 		m.pendingUnmount = ""
+	case notify.RestoreBackupAction:
+		m.pendingRestoreItem = nil
 	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction,
 		notify.TransferChoiceAction, notify.CopyPathAction:
 		// Do nothing
@@ -498,6 +553,8 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 		m.confirmUnpin()
 	case notify.UnmountAction:
 		return m.confirmUnmount()
+	case notify.RestoreBackupAction:
+		return m.confirmRestore()
 	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction:
 		// Ignore
 	default:

@@ -21,11 +21,9 @@ import (
 func (m *model) cancelTypingModal() {
 	m.typingModal.textInput.Blur()
 	m.typingModal.open = false
-	m.typingModal.zipSources = nil
 	m.typingModal.md5Sources = nil
 	m.typingModal.pinLocation = ""
 	m.typingModal.nameSelected = false
-	m.typingModal.topDirFocused = false
 	m.typingModal.err = ""
 }
 
@@ -96,7 +94,8 @@ func (m *model) createOperation(
 	if len(items) == 0 {
 		return NewCreateOperationMsg(processbar.Cancelled, reqID, "")
 	}
-	p, err := processBarModel.SendAddProcessMsg(filepath.Base(items[0]), processbar.OpCreate, len(items), true)
+	p, err := processBarModel.SendAddProcessMsgWithDetails(filepath.Base(items[0]), processbar.OpCreate,
+		len(items), items, location, true)
 	if err != nil {
 		slog.Error("Cannot spawn a new process", "error", err)
 		return NewCreateOperationMsg(processbar.Failed, reqID, "")

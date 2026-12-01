@@ -3,7 +3,10 @@ package internal
 import (
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -23,19 +26,17 @@ func (m *model) parentDirectory() {
 	}
 }
 
-// Go to the home directory. On a remote location it is the home directory of the account on the
-// server, or the root of a WebDAV server or a container.
+// Go to the home directory. If the panel is already there, go to the root directory.
+// On a remote location it always goes to the root of the server or the container.
 func (m *model) homeDirectory() {
-	home := variable.HomeDir
-	if host, _, ok := remote.Split(m.getFocusedFilePanel().Location); ok {
-		remoteHome, err := remote.Home(host)
-		if err != nil {
-			slog.Error("Error while getting the remote home directory", "error", err)
-			return
-		}
-		home = remoteHome
+	location := m.getFocusedFilePanel().Location
+	target := variable.HomeDir
+	if host, _, ok := remote.Split(location); ok {
+		target = host.Path("/")
+	} else if filepath.Clean(location) == filepath.Clean(variable.HomeDir) {
+		target = string(filepath.Separator)
 	}
-	if err := m.updateCurrentFilePanelDir(home); err != nil {
+	if err := m.updateCurrentFilePanelDir(target); err != nil {
 		slog.Error("Error while changing to home directory", "error", err)
 	}
 }
@@ -73,11 +74,9 @@ func (m *model) enterPanel() tea.Cmd {
 	}
 
 	if archive.IsArchiveName(selectedItem.Name) {
-		err := m.updateCurrentFilePanelDir(selectedItem.Location)
-		if err == nil {
+		if m.enterArchive(selectedItem.Location) {
 			return nil
 		}
-		slog.Error("Cannot browse archive, opening it instead", "error", err)
 	}
 
 	if variable.ChooserFile != "" {
@@ -88,8 +87,51 @@ func (m *model) enterPanel() tea.Cmd {
 		// Continue with preview if file is not writable
 		slog.Error("Error while writing to chooser file, continuing with file open", "error", chooserErr)
 	}
-	// Other files are not opened with Enter
-	return nil
+	return m.executeOpenCommand()
+}
+
+func (m *model) executeOpenCommand() tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	return m.withLocalCopy(panel.GetFocusedItem().Location, false, func(local string) tea.Cmd {
+		launchOpen(local)
+		return nil
+	})
+}
+
+// launchOpen opens the file with the default application
+func launchOpen(filePath string) {
+	openCommand := "xdg-open"
+	switch runtime.GOOS {
+	case utils.OsDarwin:
+		openCommand = "open"
+	case utils.OsWindows:
+		dllpath := filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "rundll32.exe")
+		dllfile := "url.dll,FileProtocolHandler"
+
+		//nolint:gosec // Uses Windows system handler to open the selected file.
+		cmd := exec.Command(dllpath, dllfile, filePath)
+		err := cmd.Start()
+		if err != nil {
+			slog.Error("Error while open file with", "error", err)
+		}
+
+		return
+	}
+
+	// For now open_with works only for mac and linux
+	// TODO: Make it in parity with windows.
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(filePath), "."))
+	if extEditor, ok := common.Config.OpenWith[ext]; ok {
+		openCommand = extEditor
+	}
+
+	cmd := exec.Command(openCommand, filePath)
+	utils.DetachFromTerminal(cmd)
+	err := cmd.Start()
+	if err != nil {
+		// TODO: This kind of errors should go to user facing pop ups
+		slog.Error("Error while open file with", "error", err)
+	}
 }
 
 // Switch to the directory where the sidebar cursor is located
@@ -178,16 +220,4 @@ func (m *model) searchBarFocus() {
 
 	// config search bar width
 	panel.SearchBar.SetWidth(m.fileModel.SinglePanelWidth - common.InnerPadding - 1)
-}
-
-func (m *model) sidebarSearchBarFocus() {
-	if m.sidebarModel.SearchBarFocused() {
-		// Ideally Code should never reach here. Once sidebar is focused, we should
-		// not cause sidebarSearchBarFocus() event by pressing search key
-		slog.Error("sidebarSearchBarFocus() called on Focused sidebar")
-		m.sidebarModel.SearchBarBlur()
-		return
-	}
-	m.sidebarModel.SearchBarFocus()
-	m.firstTextInput = true
 }

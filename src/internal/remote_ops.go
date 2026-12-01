@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"errors"
 	"log/slog"
 	"path/filepath"
 
@@ -26,10 +27,16 @@ func pasteRemote(src, dstDir string, cut bool, process *processbar.Process,
 		process.Done++
 		processBarModel.TrySendingUpdateProcessMsg(*process)
 	}
+	cancelled := func() bool { return processBarModel.IsCancelRequested(process.ID) }
 	if cut {
-		return remote.Move(src, dst, onFile)
+		err = remote.Move(src, dst, onFile, cancelled)
+	} else {
+		err = remote.Copy(src, dst, onFile, cancelled)
 	}
-	return remote.Copy(src, dst, onFile)
+	if errors.Is(err, remote.ErrCancelled) {
+		return processbar.ErrCancelled
+	}
+	return err
 }
 
 // rejectRemote shows a notification and returns true if the focused panel is remote

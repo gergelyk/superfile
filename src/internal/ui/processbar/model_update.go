@@ -59,8 +59,16 @@ func (m *Model) sendMsgToChannel(msg UpdateMsg, blocking bool) error {
 func (m *Model) SendAddProcessMsg(
 	currentFile string, operation OperationType, total int, blockingSend bool,
 ) (Process, error) {
+	return m.SendAddProcessMsgWithDetails(currentFile, operation, total, nil, "", blockingSend)
+}
+
+// SendAddProcessMsgWithDetails also records the full source paths and the destination
+func (m *Model) SendAddProcessMsgWithDetails(
+	currentFile string, operation OperationType, total int, sources []string, dest string, blockingSend bool,
+) (Process, error) {
 	id := m.newUUIDForProcess()
 	p := NewProcess(id, currentFile, operation, total)
+	p.Sources, p.Dest = sources, dest
 	msg := newProcessMsg{
 		NewProcess: p,
 		BaseMsg:    BaseMsg{reqID: m.newReqCnt()},

@@ -5,7 +5,6 @@ package archive
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"compress/gzip"
 	"crypto/sha1" //nolint:gosec // only used to name temp directories
 	"encoding/hex"
@@ -20,6 +19,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/bodgit/sevenzip"
+	"github.com/yeka/zip"
 )
 
 type Kind int
@@ -29,6 +31,7 @@ const (
 	KindZip
 	KindTar
 	KindTgz
+	KindSevenZip
 )
 
 const (
@@ -47,6 +50,8 @@ func KindOf(name string) Kind {
 		return KindTgz
 	case strings.HasSuffix(lower, ".tar"):
 		return KindTar
+	case strings.HasSuffix(lower, ".7z"):
+		return KindSevenZip
 	}
 	return KindNone
 }
@@ -120,9 +125,73 @@ type index struct {
 }
 
 var (
-	cacheMu sync.Mutex            //nolint:gochecknoglobals // shared app state
-	cache   = map[string]*index{} //nolint:gochecknoglobals // shared app state
+	cacheMu   sync.Mutex            //nolint:gochecknoglobals // shared app state
+	cache     = map[string]*index{} //nolint:gochecknoglobals // shared app state
+	passwords = map[string]string{} //nolint:gochecknoglobals // shared app state
 )
+
+// ErrPassword is returned when the archive is encrypted and the password is missing or wrong
+var ErrPassword = errors.New("password is missing or wrong")
+
+// SetPassword remembers the password of an archive for the rest of the session
+func SetPassword(arch, password string) {
+	cacheMu.Lock()
+	passwords[arch] = password
+	delete(cache, arch)
+	cacheMu.Unlock()
+}
+
+func passwordOf(arch string) string {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	return passwords[arch]
+}
+
+// NeedsPassword tells whether the archive is encrypted and cannot be read with the remembered password
+func NeedsPassword(arch string) bool {
+	return checkReadable(arch) != nil
+}
+
+// CheckPassword remembers the password and reports whether it opens the archive.
+// A wrong password is forgotten.
+func CheckPassword(arch, password string) error {
+	old := passwordOf(arch)
+	SetPassword(arch, password)
+	if err := checkReadable(arch); err != nil {
+		SetPassword(arch, old)
+		return err
+	}
+	return nil
+}
+
+var errProbeDone = errors.New("probe done")
+
+// checkReadable lists the archive and reads the first bytes of the first encrypted or non empty file.
+// It returns ErrPassword if that fails because of encryption.
+func checkReadable(arch string) error {
+	switch KindOf(arch) {
+	case KindZip, KindSevenZip:
+	case KindNone, KindTar, KindTgz:
+		return nil
+	}
+	err := iterate(arch, func(e entry, open func() (io.Reader, error)) error {
+		if e.dir || e.size == 0 {
+			return nil
+		}
+		r, err := open()
+		if err != nil {
+			return err
+		}
+		if _, err = r.Read(make([]byte, 1)); err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		return errProbeDone
+	})
+	if errors.Is(err, errProbeDone) {
+		return nil
+	}
+	return err
+}
 
 func cleanName(name string) string {
 	return strings.TrimPrefix(path.Clean("/"+name), "/")
@@ -233,8 +302,12 @@ func ReadDir(p string) ([]os.DirEntry, error) {
 
 // iterate calls fn for every entry. The reader is valid only during the call.
 func iterate(arch string, fn func(e entry, open func() (io.Reader, error)) error) error {
-	if KindOf(arch) == KindZip {
+	switch KindOf(arch) {
+	case KindZip:
 		return iterateZip(arch, fn)
+	case KindSevenZip:
+		return iterateSevenZip(arch, fn)
+	case KindNone, KindTar, KindTgz:
 	}
 	f, err := os.Open(arch)
 	if err != nil {
@@ -281,13 +354,65 @@ func iterateZip(arch string, fn func(e entry, open func() (io.Reader, error)) er
 	for _, f := range zr.File {
 		e := entry{
 			name: cleanName(f.Name), dir: f.FileInfo().IsDir(), mode: f.Mode(),
-			size: int64(f.UncompressedSize64), mod: f.Modified, //nolint:gosec // reviewed
+			size: int64(f.UncompressedSize64), mod: f.FileInfo().ModTime(), //nolint:gosec // reviewed
+		}
+		var rc io.ReadCloser
+		err = fn(e, func() (io.Reader, error) {
+			var openErr error
+			if f.IsEncrypted() {
+				f.SetPassword(passwordOf(arch))
+			}
+			rc, openErr = f.Open()
+			if errors.Is(openErr, zip.ErrPassword) || errors.Is(openErr, zip.ErrAuthentication) {
+				openErr = ErrPassword
+			}
+			if f.IsEncrypted() && openErr == nil {
+				return &checkedReader{rc}, nil
+			}
+			return rc, openErr
+		})
+		if rc != nil {
+			rc.Close() //nolint:gosec // reviewed
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkedReader reports a wrong password of an encrypted zip entry as ErrPassword
+type checkedReader struct{ io.Reader }
+
+func (c *checkedReader) Read(p []byte) (int, error) {
+	n, err := c.Reader.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = ErrPassword
+	}
+	return n, err
+}
+
+func iterateSevenZip(arch string, fn func(e entry, open func() (io.Reader, error)) error) error {
+	pw := passwordOf(arch)
+	r, err := sevenzip.OpenReaderWithPassword(arch, pw)
+	if err != nil {
+		// The names are encrypted too
+		return fmt.Errorf("%w: %w", ErrPassword, err)
+	}
+	defer r.Close()
+	for _, f := range r.File {
+		info := f.FileInfo()
+		e := entry{
+			name: cleanName(f.Name), dir: info.IsDir(), mode: info.Mode(), size: info.Size(), mod: info.ModTime(),
 		}
 		var rc io.ReadCloser
 		err = fn(e, func() (io.Reader, error) {
 			var openErr error
 			rc, openErr = f.Open()
-			return rc, openErr
+			if openErr != nil {
+				return nil, fmt.Errorf("%w: %w", ErrPassword, openErr)
+			}
+			return &checkedReader{rc}, nil
 		})
 		if rc != nil {
 			rc.Close() //nolint:gosec // reviewed
@@ -301,20 +426,35 @@ func iterateZip(arch string, fn func(e entry, open func() (io.Reader, error)) er
 
 // Extract copies the entry at src (inside an archive) to dst on the real
 // filesystem. dst is the final path of the copied item.
-func Extract(src, dst string) error { //nolint:gocognit // long but linear
+func Extract(src, dst string) error {
 	arch, inner, ok := Split(src)
 	if !ok || inner == "" {
 		return fmt.Errorf("%s is not inside an archive", src)
 	}
-	found := false
+	return extractInner(arch, inner, dst)
+}
+
+// ExtractAll extracts everything in the archive to the directory dst. It is used for the archives
+// that are encrypted, that the extraction library cannot read.
+func ExtractAll(arch, dst string) error {
+	return extractInner(arch, "", dst)
+}
+
+func extractInner(arch, inner, dst string) error { //nolint:gocognit // long but linear
+	src := arch + "/" + inner
+	found := inner == ""
 	err := iterate(arch, func(e entry, open func() (io.Reader, error)) error {
-		if e.name != inner && !strings.HasPrefix(e.name, inner+"/") {
+		if inner != "" && e.name != inner && !strings.HasPrefix(e.name, inner+"/") {
 			return nil
 		}
 		found = true
 		target := dst
 		if rel := strings.TrimPrefix(strings.TrimPrefix(e.name, inner), "/"); rel != "" {
 			target = filepath.Join(dst, filepath.FromSlash(rel))
+		}
+		if r, relErr := filepath.Rel(dst, target); relErr != nil || r == ".." ||
+			strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("unsafe path in archive: %s", e.name)
 		}
 		switch {
 		case e.dir:

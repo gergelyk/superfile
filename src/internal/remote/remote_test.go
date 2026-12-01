@@ -4,7 +4,9 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"io"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -155,7 +157,7 @@ func TestFilesystemAndTransfers(t *testing.T) {
 	// download a directory
 	local := filepath.Join(t.TempDir(), "copy")
 	var copied []string
-	require.NoError(t, Copy(filepath.Join(remoteDir, "a"), local, func(n string) { copied = append(copied, n) }))
+	require.NoError(t, Copy(filepath.Join(remoteDir, "a"), local, func(n string) { copied = append(copied, n) }, nil))
 	assert.ElementsMatch(t, []string{"data.txt", "empty.txt"}, copied)
 	content, err := os.ReadFile(filepath.Join(local, "b", "data.txt"))
 	require.NoError(t, err)
@@ -163,14 +165,19 @@ func TestFilesystemAndTransfers(t *testing.T) {
 
 	// upload, and count
 	up := filepath.Join(remoteDir, "uploaded")
-	require.NoError(t, Copy(local, up, nil))
+	require.NoError(t, Copy(local, up, nil, nil))
 	n, err := CountFiles(up)
 	require.NoError(t, err)
 	assert.Equal(t, 2, n)
 
+	// a cancelled copy stops and leaves nothing behind
+	stopped := filepath.Join(remoteDir, "stopped")
+	require.ErrorIs(t, Copy(local, stopped, nil, func() bool { return true }), ErrCancelled)
+	assert.False(t, Exists(stopped))
+
 	// rename within the host, and between hosts' local side
 	moved := filepath.Join(remoteDir, "moved")
-	require.NoError(t, Move(up, moved, nil))
+	require.NoError(t, Move(up, moved, nil, nil))
 	assert.False(t, Exists(up))
 	assert.True(t, Exists(filepath.Join(moved, "b", "data.txt")))
 
@@ -236,7 +243,7 @@ func TestWebDAVHostPath(t *testing.T) {
 	got, _, ok = Split(anon.Path("/"))
 	assert.True(t, ok)
 	assert.Equal(t, anon, got)
-	assert.Equal(t, "http://localhost/x", Label(anon.Path("/x")))
+	assert.Equal(t, "webdav://localhost:8080/x", Label(anon.Path("/x")))
 }
 
 func TestWebDAVFilesystemAndTransfers(t *testing.T) {
@@ -269,18 +276,18 @@ func TestWebDAVFilesystemAndTransfers(t *testing.T) {
 
 	src := filepath.Join(t.TempDir(), "data.txt")
 	require.NoError(t, os.WriteFile(src, []byte("hello"), 0o600))
-	require.NoError(t, Copy(src, h.Path("/a/b/data.txt"), nil))
+	require.NoError(t, Copy(src, h.Path("/a/b/data.txt"), nil, nil))
 	content, err := os.ReadFile(filepath.Join(root, "a", "b", "data.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, "hello", string(content))
 
 	local := filepath.Join(t.TempDir(), "copy")
-	require.NoError(t, Copy(h.Path("/a"), local, nil))
+	require.NoError(t, Copy(h.Path("/a"), local, nil, nil))
 	content, err = os.ReadFile(filepath.Join(local, "b", "data.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, "hello", string(content))
 
-	require.NoError(t, Move(h.Path("/a/b"), h.Path("/moved"), nil))
+	require.NoError(t, Move(h.Path("/a/b"), h.Path("/moved"), nil, nil))
 	assert.False(t, Exists(h.Path("/a/b")))
 	assert.True(t, Exists(h.Path("/moved/data.txt")))
 
@@ -288,5 +295,29 @@ func TestWebDAVFilesystemAndTransfers(t *testing.T) {
 	assert.False(t, Exists(h.Path("/moved")))
 
 	_, _, err = Exec(h.Path("/"), "true", time.Second)
+	require.Error(t, err)
+}
+
+func TestDavStalledTransferFails(t *testing.T) {
+	old := davIdleTimeout
+	davIdleTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { davIdleTimeout = old })
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte("start"))
+		w.(http.Flusher).Flush()
+		<-release
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+	u, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	port, err := strconv.Atoi(u.Port())
+	require.NoError(t, err)
+	b := newDavBackend(Host{Addr: u.Hostname(), Port: port, Scheme: SchemeHTTP}, "")
+	rc, err := b.Open("/x")
+	require.NoError(t, err)
+	defer rc.Close()
+	_, err = io.ReadAll(rc)
 	require.Error(t, err)
 }

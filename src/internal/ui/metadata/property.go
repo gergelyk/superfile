@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,7 +23,15 @@ const (
 // Name and the size of the selection are not included, as they make no sense there.
 func Properties() []string {
 	props := []string{
-		keySize, keyFileType, keyPermissions, keyAttributes, keyDataModified, keyDateCreated,
+		propActualSize,
+		propDiskSize,
+		propActualSizeAll,
+		propDiskSizeAll,
+		keyFileType,
+		keyPermissions,
+		keyAttributes,
+		keyDataModified,
+		keyDateCreated,
 		keyOwnerGroup,
 	}
 	if common.Config.EnableMD5Checksum {
@@ -67,11 +76,20 @@ func PropertyValue(path string, info os.FileInfo, prop string) string {
 		return formatPermissions(info.Mode())
 	case keyDataModified:
 		return info.ModTime().Format(propertyDateFormat)
-	case keySize:
+	case keySize, propActualSize:
 		if info.IsDir() {
 			return ""
 		}
 		return common.FormatFileSizeAligned(info.Size())
+	case propDiskSize:
+		if info.IsDir() {
+			return ""
+		}
+		return common.FormatFileSizeAligned(getSizeOnDisk(info))
+	case propActualSizeAll, propDiskSizeAll:
+		if !info.IsDir() {
+			return sizeOf(info, prop == propDiskSizeAll)
+		}
 	}
 
 	key := propertyKey{path, prop, info.ModTime()}
@@ -93,7 +111,7 @@ func remoteProperty(info os.FileInfo, prop string) string {
 		return formatPermissions(info.Mode())
 	case keyDataModified:
 		return info.ModTime().Format(propertyDateFormat)
-	case keySize:
+	case keySize, propActualSize, propActualSizeAll:
 		if info.IsDir() {
 			return ""
 		}
@@ -133,6 +151,7 @@ func slowProperty(path, prop string, info os.FileInfo) string {
 			return "Symbolic link"
 		}
 		value, ok = getFileType(path)
+		value = firstFileTypePart(value)
 	case keyAttributes:
 		if info.Mode().IsRegular() || info.IsDir() {
 			value, ok = getFileAttributes(path)
@@ -145,6 +164,12 @@ func slowProperty(path, prop string, info os.FileInfo) string {
 	case keyOwnerGroup:
 		owner, group := getOwnerAndGroup(info)
 		value, ok = owner+" / "+group, owner != "" || group != ""
+	case propActualSizeAll, propDiskSizeAll:
+		usage := DiskUsage([]string{path})
+		value, ok = common.FormatFileSizeAligned(usage.Apparent), true
+		if prop == propDiskSizeAll {
+			value = common.FormatFileSizeAligned(usage.Disk)
+		}
 	case keySymlink:
 		if isLink {
 			target, err := os.Readlink(path)
@@ -165,4 +190,20 @@ func slowProperty(path, prop string, info os.FileInfo) string {
 		return ""
 	}
 	return value
+}
+
+func sizeOf(info os.FileInfo, onDisk bool) string {
+	if onDisk {
+		return common.FormatFileSizeAligned(getSizeOnDisk(info))
+	}
+	return common.FormatFileSizeAligned(info.Size())
+}
+
+// firstFileTypePart keeps what comes before the first comma of the file type, and adds an ellipsis if there is more
+func firstFileTypePart(fileType string) string {
+	first, rest, found := strings.Cut(fileType, ",")
+	if !found || strings.TrimSpace(rest) == "" {
+		return strings.TrimSpace(first)
+	}
+	return strings.TrimSpace(first) + "..."
 }

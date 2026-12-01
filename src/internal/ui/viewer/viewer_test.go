@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/yorukot/superfile/src/pkg/thumbs"
 )
 
 func write(t *testing.T, name, content string) string {
@@ -162,9 +164,21 @@ func TestImageUsesThumbnail(t *testing.T) {
 	raw := strings.Replace(url, "/v/", "/raw/", 1)
 	assert.NotContains(t, get(url), "data-full")
 
-	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".thumbs"), 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, ".thumbs", "p.png"), []byte("thumb"), 0o600))
+	thumb := thumbs.Path(orig)
+	require.NoError(t, os.MkdirAll(filepath.Dir(thumb), 0o755))
+	require.NoError(t, os.WriteFile(thumb, []byte("thumb"), 0o600))
 	assert.Contains(t, get(url), `?orig=1"`)
 	assert.Equal(t, "thumb", get(raw))
 	assert.Equal(t, "original", get(raw+"?orig=1"))
+}
+
+func TestJSONLabels(t *testing.T) {
+	body, err := renderBody(write(t, "d.json", `{"a":1}`), "")
+	require.NoError(t, err)
+	assert.Contains(t, body, "re-formatted (Tab")
+	assert.Contains(t, body, "original (Tab")
+
+	body, err = renderBody(write(t, "bad.json", `{"a":`), "")
+	require.NoError(t, err)
+	assert.Contains(t, body, "not valid JSON")
 }

@@ -2,7 +2,6 @@ package sidebar
 
 import (
 	"log/slog"
-	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -45,7 +44,7 @@ func (s *Model) ConfirmSidebarRename() {
 
 	pinnedDirs := s.pinnedMgr.Load()
 	// Call getPinnedDirectories, instead of using what is stored in sidebar.directories
-	// sidebar.directories could have less directories in case a search filter is used
+	// sidebar.directories could differ from the saved pins
 	for i := range pinnedDirs {
 		// Considering the situation when many
 		if pinnedDirs[i].Location == itemLocation {
@@ -65,10 +64,6 @@ func (s *Model) UpdateState(msg tea.Msg) tea.Cmd {
 		if !s.renameSel.HandleKey(&s.rename, msg) {
 			s.rename, cmd = common.UpdateTextInput(s.rename, msg)
 		}
-	} else if s.searchBar.Focused() {
-		if !s.searchSel.HandleKey(&s.searchBar, msg) {
-			s.searchBar, cmd = common.UpdateTextInput(s.searchBar, msg)
-		}
 	}
 
 	if s.cursor < 0 {
@@ -77,30 +72,13 @@ func (s *Model) UpdateState(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-// HandleSearchBarKey processes key events specifically for the sidebar's search bar.
-func (s *Model) HandleSearchBarKey(msg string) {
-	switch {
-	case slices.Contains(common.Hotkeys.CancelTyping, msg):
-		s.SearchBarBlur()
-		s.searchBar.SetValue("")
-	case slices.Contains(common.Hotkeys.ConfirmTyping, msg):
-		s.SearchBarBlur()
-		s.resetCursor()
-	}
-	s.fitHeight()
-}
-
 // UpdateDirectories refreshes the list of directories based on the search query or section configuration.
 func (s *Model) UpdateDirectories() {
 	if s.Disabled() {
 		return
 	}
-	if s.searchBar.Value() != "" {
-		s.directories = getFilteredDirectories(s.searchBar.Value(), s.pinnedMgr, s.sections)
-	} else {
-		s.directories = getDirectories(s.pinnedMgr, s.sections)
-	}
-	// This is needed, as due to filtering, the cursor might be invalid
+	s.directories = getDirectories(s.pinnedMgr, s.sections)
+	// The directories can change, so the cursor might be invalid
 	if s.isCursorInvalid() {
 		s.resetCursor()
 	}
@@ -161,17 +139,13 @@ func New() Model {
 	// pinnedMgr is created here, can be done higher up in the call chain
 	pinnedMgr := NewPinnedFileManager(variable.PinnedFile)
 	s := Model{
-		renderIndex: 0,
-		searchBar:   common.GenerateSearchBar(),
-		pinnedMgr:   &pinnedMgr,
-		width:       common.Config.SidebarWidth + common.BorderPadding,
-		height:      minHeight,
-		disabled:    false,
-		sections:    common.Config.SidebarSections,
+		pinnedMgr: &pinnedMgr,
+		width:     common.Config.SidebarWidth + common.BorderPadding,
+		height:    minHeight,
+		disabled:  false,
+		sections:  common.Config.SidebarSections,
 	}
 
 	s.directories = getDirectories(&pinnedMgr, s.sections)
-	s.searchBar.SetWidth(max(s.width-common.BorderPadding-searchBarPadding, 1))
-	s.searchBar.Placeholder = "Search (" + common.Hotkeys.SearchBar[0] + ")"
 	return s
 }

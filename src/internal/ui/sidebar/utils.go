@@ -13,14 +13,6 @@ func (d directory) isDivider() bool {
 		d == diskDividerDir
 }
 
-// requiredHeight returns the number of terminal lines required to render this item.
-func (d directory) requiredHeight() int {
-	if d.isDivider() {
-		return dividerDirHeight
-	}
-	return 1
-}
-
 // NoActualDir returns true if the sidebar contains only dividers and no actual directories.
 func (s *Model) NoActualDir() bool {
 	for _, d := range s.directories {
@@ -48,22 +40,6 @@ func (s *Model) resetCursor() {
 	}
 	// If all directories are divider, code will reach here. and s.cursor will stay 0
 	// Or s.directories is empty
-}
-
-// SearchBarFocused returns whether the search bar is focused
-func (s *Model) SearchBarFocused() bool {
-	return s.searchBar.Focused()
-}
-
-// SearchBarBlur removes focus from the search bar
-func (s *Model) SearchBarBlur() {
-	s.searchBar.Blur()
-}
-
-// SearchBarFocus sets focus on the search bar
-func (s *Model) SearchBarFocus() {
-	s.searchBar.Focus()
-	s.searchSel.SelectAll(&s.searchBar)
 }
 
 // IsRenaming returns whether the sidebar is currently in renaming mode
@@ -122,10 +98,7 @@ func (m *Model) fitHeight() {
 	if m.maxHeight <= 0 {
 		return
 	}
-	content := sideBarInitialHeight + common.BorderPadding
-	for _, d := range m.directories {
-		content += d.requiredHeight()
-	}
+	content := common.BorderPadding + max(m.columnHeight(columnLocal), m.columnHeight(columnOther))
 	m.height = max(min(content, m.maxHeight), minHeight)
 }
 
@@ -135,7 +108,6 @@ func (m *Model) SetWidth(width int) {
 		return
 	}
 	m.width = width
-	m.searchBar.SetWidth(max(width-common.BorderPadding-searchBarPadding, 1))
 }
 
 // Disabled returns true if the sidebar is currently disabled.

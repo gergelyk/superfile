@@ -18,6 +18,24 @@ import (
 // Modifications stream the archive into a temporary file next to it, which
 // then atomically replaces the original. Nothing is unpacked to disk.
 
+// ErrReadOnly is returned when an archive cannot be modified in place
+var ErrReadOnly = errors.New(
+	"this archive is read-only (7z or encrypted zip)")
+
+func hasEncrypted(arch string) bool {
+	zr, err := zip.OpenReader(arch)
+	if err != nil {
+		return false
+	}
+	defer zr.Close()
+	for _, f := range zr.File {
+		if f.Flags&1 != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // sink receives new entries that are added to the rewritten archive
 type sink interface {
 	add(name string, info fs.FileInfo, link string, r io.Reader) error
@@ -155,6 +173,12 @@ func splitAll(paths []string) (string, []string, error) {
 
 //nolint:nonamedreturns // documents results
 func rewrite(arch string, mapName mapFunc, adds func(sink) error) (err error) {
+	if KindOf(arch) == KindSevenZip {
+		return ErrReadOnly
+	}
+	if KindOf(arch) == KindZip && hasEncrypted(arch) {
+		return ErrReadOnly
+	}
 	st, err := os.Stat(arch)
 	if err != nil {
 		return err

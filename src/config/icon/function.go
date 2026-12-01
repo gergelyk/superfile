@@ -44,6 +44,7 @@ func InitIcon(nerdfont bool, directoryIconColor string) {
 		Copy = ""
 		Cut = ""
 		Delete = ""
+		NewFile = ""
 
 		// other
 		Cursor = ">"

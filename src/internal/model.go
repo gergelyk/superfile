@@ -46,9 +46,10 @@ var (
 // is passed to tea.NewProgram() which accepts tea.Model
 // Either way type 'model' is not exported, so there is not way main package can
 // be aware of it, and use it directly
-func InitialModel(firstPanelPaths []string, previewOpen *bool, firstUseCheck bool) tea.Model {
+func InitialModel(firstPanelPaths []string, focusedPanel int, previewOpen *bool, firstUseCheck bool) tea.Model {
 	toggleDotFile, toggleFooter, zClient := initialConfig(firstPanelPaths)
 	m := defaultModelConfig(toggleDotFile, toggleFooter, firstUseCheck, firstPanelPaths, zClient)
+	m.fileModel.FocusPanel(focusedPanel)
 	if previewOpen != nil {
 		m.fileModel.FilePreview.SetOpen(*previewOpen)
 	}
@@ -396,6 +397,12 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen //
 	case m.regexRename != nil:
 		cmd = m.regexRenameKey(msg.String())
 
+	case m.compress != nil:
+		cmd = m.compressKey(msg.String())
+
+	case m.passwordPrompt != nil:
+		cmd = m.passwordPromptKey(msg.String())
+
 	// If renaming a object
 	case m.fileModel.Renaming:
 		cmd = m.renamingKey(msg.String())
@@ -405,8 +412,6 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen //
 	case m.getFocusedFilePanel().SearchBar.Focused():
 		m.focusOnSearchbarKey(msg.String())
 	// If sort options menu is open
-	case m.sidebarModel.SearchBarFocused():
-		m.sidebarModel.HandleSearchBarKey(msg.String())
 	case m.sortModal.IsOpen():
 		m.sortOptionsKey(msg.String())
 	case m.editorPicker.IsOpen():
@@ -477,8 +482,8 @@ func (m *model) updateComponentState(msg tea.Msg) tea.Cmd {
 			}
 			m.regexRename.update()
 		}
-	case m.typingModal.open && m.typingModal.topDirFocused:
-		// the checkbox is handled in typingModalOpenKey
+	case m.compress != nil || m.passwordPrompt != nil:
+		cmd = m.updateArchiveDialogInput(msg)
 	case m.typingModal.open:
 		oldValue := m.typingModal.textInput.Value()
 		if !handleNameSelection(&m.typingModal.textInput, &m.typingModal.nameSelected,
@@ -632,11 +637,17 @@ func (m *model) syncPanelsToCurrentDir() tea.Cmd {
 // right (delta 1) of the focused one, creating that panel if it doesn't exist.
 // Archives are opened as directories. Does nothing for other files.
 func (m *model) openDirInAdjacentPanel(delta int) tea.Cmd {
-	item := m.getFocusedFilePanel().GetFocusedItem()
-	if (!item.Directory && !archive.IsArchiveName(item.Name)) || item.Location == "" {
+	panel := m.getFocusedFilePanel()
+	item := panel.GetFocusedItem()
+	target := item.Location
+	// A file stands for the directory that contains it
+	if item.Location == "" || (!item.Directory && !archive.IsArchiveName(item.Name)) {
+		target = panel.Location
+	}
+	if target == "" {
 		return nil
 	}
-	cmd, err := m.fileModel.OpenDirInAdjacentPanel(delta, item.Location)
+	cmd, err := m.fileModel.OpenDirInAdjacentPanel(delta, target)
 	if err != nil && !errors.Is(err, filemodel.ErrMaximumPanelCount) {
 		slog.Error("unexpected error while opening directory in adjacent panel", "error", err)
 	}
@@ -761,6 +772,20 @@ func (m *model) updateRenderForOverlay(finalRender string) string { //nolint:fun
 		return stringfunction.PlaceOverlay(overlayX, overlayY, modal, finalRender)
 	}
 
+	if m.compress != nil {
+		modal, width, height := m.compress.render(m.fullWidth - common.BorderPadding)
+		overlayX := m.fullWidth/common.CenterDivisor - width/common.CenterDivisor
+		overlayY := max(0, m.fullHeight/common.CenterDivisor-height/common.CenterDivisor)
+		return stringfunction.PlaceOverlay(overlayX, overlayY, modal, finalRender)
+	}
+
+	if m.passwordPrompt != nil {
+		modal, width, height := m.passwordPrompt.render(m.fullWidth - common.BorderPadding)
+		overlayX := m.fullWidth/common.CenterDivisor - width/common.CenterDivisor
+		overlayY := max(0, m.fullHeight/common.CenterDivisor-height/common.CenterDivisor)
+		return stringfunction.PlaceOverlay(overlayX, overlayY, modal, finalRender)
+	}
+
 	if m.editorPicker.IsOpen() {
 		picker := m.editorPicker.Render()
 		overlayX := m.fullWidth/common.CenterDivisor - m.editorPicker.Width/common.CenterDivisor
@@ -790,9 +815,9 @@ func (m *model) updateRenderForOverlay(finalRender string) string { //nolint:fun
 	}
 
 	if m.notifyModel.IsOpen() {
-		notifyModal := m.notifyModel.Render()
-		overlayX := m.fullWidth/common.CenterDivisor - common.ModalWidth/common.CenterDivisor
-		overlayY := m.fullHeight/common.CenterDivisor - common.ModalHeight/common.CenterDivisor
+		notifyModal := m.notifyModel.Render(m.fullWidth * notifyWideMaxPercent / percentDivisor)
+		overlayX := m.fullWidth/common.CenterDivisor - lipgloss.Width(notifyModal)/common.CenterDivisor
+		overlayY := m.fullHeight/common.CenterDivisor - lipgloss.Height(notifyModal)/common.CenterDivisor
 		return stringfunction.PlaceOverlay(overlayX, overlayY, notifyModal, finalRender)
 	}
 
@@ -823,16 +848,14 @@ func (m *model) mainComponentsRender() string {
 
 	processBar := m.processBarRender()
 	metaData := m.fileMetaData.Render(m.focusPanel == metadataFocus)
-	clipboardBar := m.clipboard.Render()
+	clipboardBar := m.clipboard.Render(m.focusPanel == clipboardFocus)
 	footer := lipgloss.JoinHorizontal(0, processBar, metaData, clipboardBar)
 	return lipgloss.JoinVertical(0, mainPanel, footer, m.pathBarRender())
 }
 
 func (m *model) pathBarRender() string {
 	loc := m.getFocusedFilePanel().Location
-	if h, rel, ok := remote.Split(loc); ok {
-		loc = h.Target() + " " + rel
-	}
+	loc = remote.Label(loc)
 	path := common.TruncateTextBeginning(loc, m.fullWidth, "...")
 	return common.FooterStyle.Width(m.fullWidth).Render(path)
 }
@@ -922,9 +945,14 @@ const spinnerTickInterval = 100 * time.Millisecond
 
 // spinnerCmd keeps the UI redrawing while something loads in the background
 func (m *model) spinnerCmd() tea.Cmd {
-	if m.spinnerTicking || !remote.AnyLoading() {
+	if m.spinnerTicking || (!remote.AnyLoading() && !m.processBarModel.HasRunningProcesses()) {
 		return nil
 	}
 	m.spinnerTicking = true
 	return tea.Tick(spinnerTickInterval, func(time.Time) tea.Msg { return spinnerTickMsg{} })
 }
+
+const (
+	notifyWideMaxPercent = 80
+	percentDivisor       = 100
+)

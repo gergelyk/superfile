@@ -170,6 +170,7 @@ type HotkeysType struct {
 	FocusOnProcessBar []string `toml:"focus_on_process_bar" comment:"change focus"`
 	FocusOnSidebar    []string `toml:"focus_on_sidebar"`
 	FocusOnMetaData   []string `toml:"focus_on_metadata"`
+	FocusOnClipboard  []string `toml:"focus_on_clipboard"`
 
 	FilePanelItemCreate     []string `toml:"file_panel_item_create" comment:"create file/directory and rename "`
 	FilePanelDirCreate      []string `toml:"file_panel_dir_create"`
@@ -179,6 +180,8 @@ type HotkeysType struct {
 	CopyItems              []string `toml:"copy_items"               comment:"file operate"`
 	PasteItems             []string `toml:"paste_items"`
 	CutItems               []string `toml:"cut_items"`
+	AddToClipboard         []string `toml:"add_to_clipboard"`
+	RemoveFromClipboard    []string `toml:"remove_from_clipboard"`
 	DeleteItems            []string `toml:"delete_items"`
 	PermanentlyDeleteItems []string `toml:"permanently_delete_items"`
 	CopyToNextPanel        []string `toml:"copy_to_next_panel"`
@@ -186,6 +189,7 @@ type HotkeysType struct {
 
 	ExtractFile  []string `toml:"extract_file"  comment:"compress and extract"`
 	CompressFile []string `toml:"compress_file"`
+	BackupItem   []string `toml:"backup_item"`
 
 	OpenFileWithEditor             []string `toml:"open_file_with_editor"              comment:"editor"`
 	OpenCurrentDirectoryWithEditor []string `toml:"open_current_directory_with_editor"`
@@ -211,7 +215,6 @@ type HotkeysType struct {
 	Refresh         []string `toml:"refresh"`
 
 	CopyPath []string `toml:"copy_path"`
-	CopyPWD  []string `toml:"copy_present_working_directory"`
 
 	ToggleFooter []string `toml:"toggle_footer"`
 

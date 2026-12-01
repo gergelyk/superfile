@@ -66,7 +66,9 @@ func getFileType(path string) (string, bool) {
 
 // formatSizes formats the actual size together with the space occupied on disk, like "1.0 KiB / 4.0 KiB (on disk)".
 func formatSizes(apparent int64, disk int64) string {
-	return common.FormatFileSize(apparent) + " / " + common.FormatFileSize(disk) + " (on disk)"
+	a, d := common.FormatFileSize(apparent), common.FormatFileSize(disk)
+	width := max(common.SizeNumberWidth(a), common.SizeNumberWidth(d))
+	return common.PadSizeNumber(a, width) + " / " + common.PadSizeNumber(d, width) + " (on disk)"
 }
 
 // formatPermissions formats permission bits as symbolic and numeric form, like "rwx------ / 700".

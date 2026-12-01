@@ -11,6 +11,8 @@ import (
 	"os"
 	"time"
 
+	filepreview "github.com/yorukot/superfile/src/pkg/file_preview"
+
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/metadata"
@@ -33,7 +35,6 @@ func Run(content embed.FS) {
 
 	// Before we open log file, set all "non debug" logs to stdout
 	utils.SetRootLoggerToStdout(false)
-
 	common.LoadInitialPrerenderedVariables()
 	common.LoadAllDefaultConfig(content)
 
@@ -108,6 +109,7 @@ func Run(content embed.FS) {
 				Usage:   "Print the last dir to stdout on exit (to use for cd)",
 				Value:   false,
 			},
+			noCdFlag(),
 			&cli.StringFlag{
 				Name:    "config-file",
 				Aliases: []string{"c"},
@@ -136,6 +138,14 @@ func Run(content embed.FS) {
 	}
 }
 
+func noCdFlag() *cli.BoolFlag {
+	return &cli.BoolFlag{
+		Name:    "no-cd",
+		Aliases: []string{"C"},
+		Usage:   "Restore the last session without moving the focused panel to the current directory",
+	}
+}
+
 func spfAppAction(_ context.Context, c *cli.Command) error {
 	variable.UpdateVarFromCliArgs(c)
 
@@ -152,16 +162,19 @@ func spfAppAction(_ context.Context, c *cli.Command) error {
 
 	InitConfigFile()
 
-	// Restore last session: a new focused first panel at current dir, followed by
-	// the previous other panels. Preview state is restored even when paths are given.
-	lastPaths, previewOpen := internal.LoadLastSession()
+	// Restore last session: the same panels, with the same one focused. The focused panel goes to
+	// the current dir unless --no-cd is set. Preview state is restored even when paths are given.
+	lastPaths, lastFocused, previewOpen := internal.LoadLastSession(c.Bool("no-cd"))
+	focusedPanel := 0
 	if !hasArgs && lastPaths != nil {
 		firstPanelPaths = lastPaths
+		focusedPanel = lastFocused
 	}
 
 	firstUse := checkFirstUse()
 
-	p := tea.NewProgram(internal.InitialModel(firstPanelPaths, previewOpen, firstUse))
+	filepreview.ProbeKittySupport()
+	p := tea.NewProgram(internal.InitialModel(firstPanelPaths, focusedPanel, previewOpen, firstUse))
 	remote.SetCacheTTL(time.Duration(common.Config.RemoteCacheSeconds) * time.Second)
 	viewer.SetEditHandler(func(path string) { p.Send(internal.NewViewerEditMsg(path)) })
 	viewer.SetActionHandler(func(action string) { p.Send(internal.NewViewerActionMsg(action)) })

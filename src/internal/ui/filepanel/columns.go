@@ -117,12 +117,34 @@ func (m *Model) renderPermissions(indexElement int, columnWidth int) string {
 func (m *Model) renderProperty(indexElement int, columnWidth int) string {
 	elem := m.GetElementAtIdx(indexElement)
 	return common.FilePanelItemRenderDimmed(
-		metadata.PropertyValue(elem.Location, elem.Info, m.Property),
+		truncateWords(metadata.PropertyValue(elem.Location, elem.Info, m.Property), columnWidth),
 		columnWidth,
 		m.CheckSelected(elem.Location),
 		m.rowBG(indexElement),
 		lipgloss.Left,
 	)
+}
+
+// truncateWords shortens text that is wider than width at a space, so that words are not cut.
+// Brackets belong to the words. A first word that does not fit is left to the renderer.
+func truncateWords(text string, width int) string {
+	const ellipsis = "..."
+	if ansi.StringWidth(text) <= width {
+		return text
+	}
+	words := strings.Fields(strings.TrimSuffix(text, ellipsis))
+	kept := ""
+	for _, w := range words {
+		next := strings.TrimSpace(kept + " " + w)
+		if ansi.StringWidth(next+ellipsis) > width {
+			break
+		}
+		kept = next
+	}
+	if kept == "" {
+		return text
+	}
+	return kept + ellipsis
 }
 
 // SetProperty chooses the property shown in the additional column. Empty value removes the column.

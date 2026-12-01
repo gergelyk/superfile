@@ -1,6 +1,8 @@
 package notify
 
 import (
+	"strings"
+
 	"charm.land/lipgloss/v2"
 
 	"github.com/yorukot/superfile/src/internal/common"
@@ -11,6 +13,10 @@ type Model struct {
 	title         string
 	content       string
 	confirmAction ConfirmActionType
+	// wide lets the dialog grow with its left aligned content, up to a limit given at render time
+	wide bool
+	// noGit hides the git button of the copy path dialog
+	noGit bool
 }
 
 func New(open bool, title string, content string, confirmAction ConfirmActionType) Model {
@@ -20,6 +26,15 @@ func New(open bool, title string, content string, confirmAction ConfirmActionTyp
 		content:       content,
 		confirmAction: confirmAction,
 	}
+}
+
+// SetWide makes the dialog fit its content, which is aligned to the left
+func (m *Model) SetWide() {
+	m.wide = true
+}
+
+func (m *Model) SetNoGit() {
+	m.noGit = true
 }
 
 func (m *Model) GetTitle() string {
@@ -47,7 +62,8 @@ func (m *Model) GetConfirmAction() ConfirmActionType {
 }
 
 // TODO: Remove code duplication with typineModalRender
-func (m *Model) Render() string {
+// maxWidth is the widest the dialog may get when it is wide
+func (m *Model) Render(maxWidth int) string {
 	var inputKeysText string
 	switch m.confirmAction { //nolint:exhaustive // other actions share the default buttons
 	case SymlinkAction:
@@ -63,13 +79,82 @@ func (m *Model) Render() string {
 		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render(" ")
 		inputKeysText = common.ModalConfirm.Render(" (a) Abs ") + gap +
 			common.ModalConfirm.Render(" (n) Name ") + gap +
-			common.ModalConfirm.Render(" (f) Full ") + gap +
-			common.ModalConfirm.Render(" (g) Git ") + gap + common.ModalCancelInputText
+			common.ModalConfirm.Render(" (f) Full ") + gap
+		if !m.noGit {
+			inputKeysText += common.ModalConfirm.Render(" (g) Git ") + gap
+		}
+		inputKeysText += common.ModalCancelInputText
 	case NoAction, BulkRenameRetryAction:
 		inputKeysText = common.ModalOkayInputText
 	default:
 		inputKeysText = common.ModalConfirmInputText + common.ModalInputSpacingText + common.ModalCancelInputText
 	}
+	if m.wide {
+		return m.renderWide(inputKeysText, maxWidth)
+	}
 	return common.ModalBorderStyle(common.ModalHeight, common.ModalWidth).
 		Render(m.title + "\n\n" + m.content + "\n\n" + inputKeysText)
+}
+
+// borderAndPadding is the 2 border and 2 padding columns around the content
+const (
+	borderAndPadding = 4
+	borderRows       = 2
+	leftPadding      = 1
+	rightPadding     = 1
+)
+
+func (m *Model) renderWide(buttons string, maxWidth int) string {
+	// 2 columns of border and 2 of padding
+	maxInner := max(maxWidth-borderAndPadding-rightPadding, common.ModalWidth)
+	inner := common.ModalWidth
+	for _, l := range strings.Split(m.content+"\n"+m.title, "\n") {
+		inner = max(inner, lipgloss.Width(l))
+	}
+	inner = min(inner, maxInner)
+	line := func(s string, pos lipgloss.Position) string {
+		return lipgloss.NewStyle().Width(inner).Align(pos).Background(common.ModalBGColor).
+			Foreground(common.ModalFGColor).Render(s)
+	}
+	body := line(m.title, lipgloss.Center) + "\n" + line("", lipgloss.Left) + "\n" +
+		line(
+			dimLabels(m.content),
+			lipgloss.Left,
+		) + "\n" + line("", lipgloss.Left) + "\n" + line(buttons, lipgloss.Center)
+	// the style width and height include the border
+	return common.ModalBorderStyle(lipgloss.Height(body)+borderRows, inner+borderRows+leftPadding+rightPadding).
+		Align(lipgloss.Left, lipgloss.Top).
+		PaddingLeft(leftPadding).
+		PaddingRight(rightPadding).
+		Render(body)
+}
+
+// dimLabels dims the "Label:" part of "Label: value" lines and the lines that are only a label
+func dimLabels(content string) string {
+	dim := lipgloss.NewStyle().Background(common.ModalBGColor).Foreground(common.ModalFGColor)
+	// a blended color shows even where the terminal ignores the faint attribute
+	if c := common.DimmedColor(common.ModalFGColor, common.ModalBGColor); c != nil {
+		dim = dim.Foreground(c)
+	} else {
+		dim = dim.Faint(true)
+	}
+	plain := lipgloss.NewStyle().Background(common.ModalBGColor).Foreground(common.ModalFGColor)
+	lines := strings.Split(content, "\n")
+	// values are aligned in a column
+	labelWidth := 0
+	for _, l := range lines {
+		if label, _, found := strings.Cut(l, ": "); found && !strings.ContainsAny(label, "/ ") {
+			labelWidth = max(labelWidth, len(label))
+		}
+	}
+	for i, l := range lines {
+		label, rest, found := strings.Cut(l, ": ")
+		switch {
+		case found && !strings.ContainsAny(label, "/ "):
+			lines[i] = dim.Render(label+":") + plain.Render(strings.Repeat(" ", labelWidth-len(label)+1)+rest)
+		case strings.HasSuffix(l, ":") && !strings.ContainsAny(l, "/ "):
+			lines[i] = dim.Render(l)
+		}
+	}
+	return strings.Join(lines, "\n")
 }

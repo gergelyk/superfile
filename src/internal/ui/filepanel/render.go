@@ -175,7 +175,7 @@ func (m *Model) renderColumnHeaders(r *rendering.Renderer) {
 
 func (m *Model) renderFileEntries(r *rendering.Renderer) {
 	if m.Empty() {
-		r.AddLines(m.emptyText())
+		m.renderCenteredText(r, m.emptyText())
 		return
 	}
 	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
@@ -265,12 +265,24 @@ func (m *Model) renderRenameInput() string {
 	prefix := m.renameInputPrefix()
 	m.Rename.SetWidth(max(1, m.GetContentWidth()-ansi.StringWidth(prefix)-1))
 	if !m.RenameSelected {
-		return prefix + m.Rename.View()
+		return prefix + common.ViewInput(m.Rename)
 	}
 	runes := []rune(m.Rename.Value())
 	end := min(m.RenameSelectEnd, len(runes))
 	return prefix + common.RenameSelectionStyle.Render(string(runes[:end])) +
 		common.ModalInputStyle(true).Render(string(runes[end:]))
+}
+
+// renderCenteredText places a one line message in the middle of the entries area
+func (m *Model) renderCenteredText(r *rendering.Renderer, text string) {
+	text = strings.TrimLeft(ansi.Strip(text), " ")
+	width := m.GetContentWidth()
+	pad := max(0, (width-ansi.StringWidth(text))/2) //nolint:mnd // half of the free space
+	top := max(0, (m.PanelElementHeight()-1)/2)     //nolint:mnd // half of the free space
+	for range top {
+		r.AddLines("")
+	}
+	r.AddLines(common.FilePanelStyle.Render(strings.Repeat(" ", pad) + text))
 }
 
 // emptyText tells why the panel has no elements

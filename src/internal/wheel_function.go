@@ -18,6 +18,8 @@ func wheelMainAction(msg string, m *model) {
 			action = func() { m.processBarModel.ListUp() }
 		case metadataFocus:
 			action = func() { m.fileMetaData.ListUp() }
+		case clipboardFocus:
+			action = func() { m.clipboard.ListUp() }
 		case nonePanelFocus:
 			action = func() { m.getFocusedFilePanel().ListUp() }
 		}
@@ -30,6 +32,8 @@ func wheelMainAction(msg string, m *model) {
 			action = func() { m.processBarModel.ListDown() }
 		case metadataFocus:
 			action = func() { m.fileMetaData.ListDown() }
+		case clipboardFocus:
+			action = func() { m.clipboard.ListDown() }
 		case nonePanelFocus:
 			action = func() { m.getFocusedFilePanel().ListDown() }
 		}

@@ -1,14 +1,17 @@
 package remote
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/pkg/sftp"
 	"github.com/studio-b12/gowebdav"
@@ -61,7 +64,7 @@ type davBackend struct {
 func newDavBackend(h Host, password string) *davBackend {
 	u := url.URL{Scheme: h.Scheme, Host: net.JoinHostPort(h.Addr, strconv.Itoa(h.Port))}
 	c := gowebdav.NewClient(u.String(), h.User, password)
-	c.SetTimeout(dialTimeout * davTimeoutFactor)
+	c.SetTransport(davTransport())
 	return &davBackend{c: c}
 }
 
@@ -165,8 +168,10 @@ const (
 	httpForbidden    = 403
 	httpNotFound     = 404
 	davDirPerm       = 0o755
-	davTimeoutFactor = 4
 )
+
+// davIdleTimeout is how long a request may stay silent
+var davIdleTimeout = 60 * time.Second //nolint:gochecknoglobals // adjustable in tests
 
 // wrapDavErr makes the status codes of WebDAV behave like the errors of the os package
 func wrapDavErr(err error) error {
@@ -177,4 +182,33 @@ func wrapDavErr(err error) error {
 		return fmt.Errorf("%w: %w", fs.ErrPermission, err)
 	}
 	return nil
+}
+
+// davTransport limits how long a connection may stay silent while a request is in progress,
+// so that a dead network makes requests fail. The duration of a whole transfer is not limited.
+func davTransport() *http.Transport {
+	t := &http.Transport{Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true}
+	dialer := net.Dialer{Timeout: dialTimeout, KeepAlive: keepAliveInterval}
+	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dialer.DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return idleConn{Conn: c}, nil
+	}
+	t.ResponseHeaderTimeout = davIdleTimeout
+	return t
+}
+
+// idleConn fails reads and writes that make no progress within davIdleTimeout
+type idleConn struct{ net.Conn }
+
+func (c idleConn) Read(b []byte) (int, error) {
+	_ = c.SetReadDeadline(time.Now().Add(davIdleTimeout))
+	return c.Conn.Read(b)
+}
+
+func (c idleConn) Write(b []byte) (int, error) {
+	_ = c.SetWriteDeadline(time.Now().Add(davIdleTimeout))
+	return c.Conn.Write(b)
 }
