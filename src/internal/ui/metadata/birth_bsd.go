@@ -14,5 +14,8 @@ func getCreationTime(_ string, info os.FileInfo) (time.Time, bool) {
 	if !ok {
 		return time.Time{}, false
 	}
-	return time.Unix(int64(stat.Birthtimespec.Sec), int64(stat.Birthtimespec.Nsec)), true //nolint:unconvert // types differ
+	return time.Unix(
+		int64(stat.Birthtimespec.Sec),
+		int64(stat.Birthtimespec.Nsec),
+	), true //nolint:unconvert // types differ
 }
