@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -319,7 +320,7 @@ func find7z() (string, error) {
 	return "", ErrNo7z
 }
 
-// write7z creates the archive with the 7z program. Symbolic links are followed (-l), so a top directory
+// write7z creates the archive with the 7z program. Symbolic links are followed, so a top directory
 // can be made of a temporary directory with links to the sources.
 func write7z(sources []string, target, topDir string, opts compressOptions, cancelled func() bool) error {
 	bin, err := find7z()
@@ -347,21 +348,36 @@ func write7z(sources []string, target, topDir string, opts compressOptions, canc
 		}
 		dir, names = stage, []string{topDir}
 	}
-	args := []string{"a", "-t7z", "-bd", "-y", "-l", "-mx=" + strconv.Itoa(opts.level)}
+	args := []string{"a", "-t7z", "-bd", "-y", "-mx=" + strconv.Itoa(opts.level)}
 	if opts.password != "" {
 		args = append(args, "-p"+opts.password, "-mhe=on")
 	}
 	args = append(args, "--", target)
 	args = append(args, names...)
+	// p7zip stores links as links unless -l is given. 7-Zip 21 and newer follows them by default and
+	// refuses the -l switch with a command line error (exit code 7).
+	err = run7z(bin, dir, slices.Insert(slices.Clone(args), 1, "-l"), cancelled)
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == sevenZipUsageError {
+		err = run7z(bin, dir, args, cancelled)
+	}
+	return err
+}
+
+// sevenZipUsageError is the exit code of 7z for a command line error
+const sevenZipUsageError = 7
+
+// run7z runs the 7z program with the arguments in dir
+func run7z(bin, dir string, args []string, cancelled func() bool) error {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	if err = cmd.Start(); err != nil {
+	if err := cmd.Start(); err != nil {
 		return err
 	}
 	defer killWhenCancelled(cmd, cancelled)()
-	err = cmd.Wait()
+	err := cmd.Wait()
 	if cancelled() {
 		return processbar.ErrCancelled
 	}
