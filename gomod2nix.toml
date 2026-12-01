@@ -77,6 +77,10 @@ schema = 3
     version = 'v0.11.7'
     hash = 'sha256-q8BZJq4K7NE5ETocN9/G/EoV0dUyD703ONSfHiUYzWQ='
 
+  [mod.'github.com/charmbracelet/x/exp/ordered']
+    version = 'v0.1.0'
+    hash = 'sha256-e+71nPaTOvtRGz5TkhMKWNpyj3IRjuAkSluLpSclBgA='
+
   [mod.'github.com/charmbracelet/x/term']
     version = 'v0.2.2'
     hash = 'sha256-KF7IU1Luxl/sZP6XjomWB2e3lxSUS4/5AahhapGir/4='
@@ -84,6 +88,10 @@ schema = 3
   [mod.'github.com/charmbracelet/x/termios']
     version = 'v0.1.1'
     hash = 'sha256-sri3LpHCBhGvnJldDzBxwbbZpeSGZVCJFOUL45uBFds='
+
+  [mod.'github.com/charmbracelet/x/vt']
+    version = 'v0.1.1'
+    hash = 'sha256-Y19Kj1KwxEXCk3c1oHmQ6revv9GgwH3DaMIu7N9pLWo='
 
   [mod.'github.com/charmbracelet/x/windows']
     version = 'v0.2.2'
@@ -96,6 +104,10 @@ schema = 3
   [mod.'github.com/clipperhouse/uax29/v2']
     version = 'v2.7.0'
     hash = 'sha256-GO3az7WiGcwU0OvmocwdfR5ohGRL8NbjscIaMyhAdxE='
+
+  [mod.'github.com/creack/pty']
+    version = 'v1.1.24'
+    hash = 'sha256-6oSurN/ZYr/KHxKKU6Qbw9w8CDKmPa8yL00pZ24H0AM='
 
   [mod.'github.com/davecgh/go-spew']
     version = 'v1.1.2-0.20180830191138-d8f796af33cc'
