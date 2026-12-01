@@ -123,7 +123,12 @@ func (m *model) terminalCommand(panel *filepanel.Model) ([]string, string, strin
 	}
 	dir := panel.Location
 	if !localDir(dir) {
-		dir = m.lastLocalDir()
+		// inside an archive the shell starts next to the archive file
+		if archiveFile, _, inArchive := archive.Split(dir); inArchive && !remote.IsPath(dir) {
+			dir = filepath.Dir(archiveFile)
+		} else {
+			dir = m.lastLocalDir()
+		}
 	}
 	return terminal.ShellCommand(common.Config.TerminalShell), dir, target, nil
 }
@@ -153,7 +158,10 @@ func (m *model) toggleTerminal() tea.Cmd {
 		panel.Terminal = s
 		cmd = tea.Batch(cmd, waitTerminal(s))
 	} else if cwd, ok := panel.Terminal.Cwd(); ok && localDir(panel.Location) && !samePath(cwd, panel.Location) {
-		panel.Terminal.Chdir(panel.Location)
+		panel.Terminal.Chdir(panel.Location, cdCommand())
+	}
+	if common.Config.TerminalCdOnOpen && localDir(panel.Location) {
+		panel.Terminal.Chdir(panel.Location, cdCommand())
 	}
 	m.resizeTerminals()
 	m.terminalOpen = true
@@ -162,6 +170,14 @@ func (m *model) toggleTerminal() tea.Cmd {
 		cmd = tea.Batch(cmd, terminalPollCmd())
 	}
 	return cmd
+}
+
+// cdCommand is the command typed into the shell to change its directory
+func cdCommand() string {
+	if !strings.Contains(common.Config.TerminalCdCommand, "{path}") {
+		return "cd {path}"
+	}
+	return common.Config.TerminalCdCommand
 }
 
 func terminalPollCmd() tea.Cmd {

@@ -94,6 +94,8 @@ type ConfigType struct {
 
 	AutoCheckUpdate        bool   `toml:"auto_check_update"         comment:"\nAuto check for update"`
 	TerminalShell          string `toml:"terminal_shell"            comment:"\nShell (with arguments) run in the built-in terminal. Empty means the SHELL environment variable, or sh."`
+	TerminalCdCommand      string `toml:"terminal_cd_command"       comment:"\nCommand typed into the shell to change its directory, {path} is replaced with the quoted directory. A leading space keeps the command out of the history in most shells."`
+	TerminalCdOnOpen       bool   `toml:"terminal_cd_on_open"       comment:"\nWhen true, a cd to the directory of the active file panel is typed into the shell every time the built-in terminal is opened."`
 	TerminalCwdPollSeconds int    `toml:"terminal_cwd_poll_seconds" comment:"\nHow often (in seconds) the directory of the shell in the built-in terminal is checked, to follow it in the file panel. 0 turns the periodic check off, the directory is still checked after Enter."`
 	CdOnQuit               bool   `toml:"cd_on_quit"                comment:"\nCd on quit (For more details, please check out https://superfile.dev/configure/superfile-config/#cd_on_quit)"`
 	DefaultOpenFilePreview bool   `toml:"default_open_file_preview" comment:"\nWhether to open file preview automatically every time superfile is opened."`

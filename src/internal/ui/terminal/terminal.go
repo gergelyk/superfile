@@ -141,14 +141,15 @@ func (s *Session) SendKey(key uv.KeyPressEvent) {
 	s.emu.SendKey(key)
 }
 
-// Chdir types a cd command into the shell. It does nothing while a program runs in the foreground.
-func (s *Session) Chdir(dir string) {
+// Chdir types a cd command into the shell. The {path} placeholder of command is replaced with the quoted
+// directory. It does nothing while a program runs in the foreground.
+func (s *Session) Chdir(dir, command string) {
 	if s.Target != "" || !s.Idle() {
 		return
 	}
 	quoted := "'" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
-	// Ctrl+U clears what was typed, the leading space keeps the command out of the history
-	s.emu.SendText("\x15 cd " + quoted + "\r")
+	// Ctrl+U clears what was typed
+	s.emu.SendText("\x15" + strings.ReplaceAll(command, "{path}", quoted) + "\r")
 }
 
 // Paste passes pasted text to the shell.

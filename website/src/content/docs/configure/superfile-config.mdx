@@ -62,6 +62,14 @@ editors = ['code', 'kate']
 
 Shell (with arguments, for example `bash --login`) that runs in the built-in terminal. The terminal opens over the footer with the `toggle_terminal` hotkey (`` ` ``) and the shell keeps running while it is hidden. When empty, the `SHELL` environment variable is used, or `sh`.
 
+- ###### terminal_cd_on_open
+
+When `true`, a `cd` to the directory of the active file panel is typed into the shell every time the built-in terminal is opened (only for local panels, and only while no program runs in the shell). Default is `false`.
+
+- ###### terminal_cd_command
+
+Command typed into the shell of the built-in terminal to change its directory. `{path}` is replaced with the quoted directory. Default is `"cd {path}"`. A leading space keeps the command out of the history in most shells. If the value has no `{path}`, the default is used.
+
 - ###### terminal_cwd_poll_seconds
 
 How often, in seconds, the directory of the shell in the built-in terminal is checked while the terminal is open. The file panel follows the shell when it changes directory. The directory is also checked after every `Enter`. `0` turns the periodic check off. Every file panel has its own terminal, which is closed together with the panel. When the terminal is opened, its shell changes to the directory of the panel.

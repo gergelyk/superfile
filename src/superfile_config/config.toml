@@ -41,6 +41,14 @@ terminal_shell = ""
 # panel follow it. 0 turns the periodic check off, it is still checked after Enter.
 terminal_cwd_poll_seconds = 1
 
+# When true, a cd to the directory of the active file panel is typed into the shell
+# every time the built-in terminal is opened.
+terminal_cd_on_open = false
+
+# Command typed into the shell to change its directory, {path} is replaced with the
+# quoted directory. A leading space keeps it out of the history in most shells.
+terminal_cd_command = "cd {path}"
+
 #-- cd on quit
 # Should we cd the shell to the last directory open in superfile when the
 # program exits? 
