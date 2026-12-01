@@ -157,11 +157,14 @@ func (m *model) toggleTerminal() tea.Cmd {
 		s.Target = target
 		panel.Terminal = s
 		cmd = tea.Batch(cmd, waitTerminal(s))
-	} else if cwd, ok := panel.Terminal.Cwd(); ok && localDir(panel.Location) && !samePath(cwd, panel.Location) {
-		panel.Terminal.Chdir(panel.Location, cdCommand())
-	}
-	if common.Config.TerminalCdOnOpen && localDir(panel.Location) {
-		panel.Terminal.Chdir(panel.Location, cdCommand())
+		if localDir(panel.Location) {
+			s.Chdir(panel.Location, cdCommand())
+		}
+	} else if localDir(panel.Location) {
+		cwd, ok := panel.Terminal.Cwd()
+		if common.Config.TerminalCdOnOpen || (ok && !samePath(cwd, panel.Location)) {
+			panel.Terminal.Chdir(panel.Location, cdCommand())
+		}
 	}
 	m.resizeTerminals()
 	m.terminalOpen = true
