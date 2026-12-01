@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"slices"
@@ -25,6 +26,7 @@ import (
 
 	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/config/icon"
+	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
 )
 
@@ -184,6 +186,12 @@ func LoadLastSession(noCd bool) ([]string, int, *bool) {
 		return nil, 0, previewOpen
 	}
 	paths := slices.Clone(state.Panels)
+	// Panels are restored at the top of their directory, also those that were inside an archive
+	for i, p := range paths {
+		if archive.IsArchiveName(p) {
+			paths[i] = filepath.Dir(p)
+		}
+	}
 	if !noCd {
 		paths[state.Focused] = ""
 	}

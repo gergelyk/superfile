@@ -32,6 +32,7 @@ const (
 	KindTar
 	KindTgz
 	KindSevenZip
+	KindSQLite
 )
 
 const (
@@ -52,6 +53,9 @@ func KindOf(name string) Kind {
 		return KindTar
 	case strings.HasSuffix(lower, ".7z"):
 		return KindSevenZip
+	case strings.HasSuffix(lower, ".sqlite"), strings.HasSuffix(lower, ".sqlite3"),
+		strings.HasSuffix(lower, ".db"), strings.HasSuffix(lower, ".db3"):
+		return KindSQLite
 	}
 	return KindNone
 }
@@ -171,7 +175,7 @@ var errProbeDone = errors.New("probe done")
 func checkReadable(arch string) error {
 	switch KindOf(arch) {
 	case KindZip, KindSevenZip:
-	case KindNone, KindTar, KindTgz:
+	case KindNone, KindTar, KindTgz, KindSQLite:
 		return nil
 	}
 	err := iterate(arch, func(e entry, open func() (io.Reader, error)) error {
@@ -307,6 +311,8 @@ func iterate(arch string, fn func(e entry, open func() (io.Reader, error)) error
 		return iterateZip(arch, fn)
 	case KindSevenZip:
 		return iterateSevenZip(arch, fn)
+	case KindSQLite:
+		return iterateSQLite(arch, fn)
 	case KindNone, KindTar, KindTgz:
 	}
 	f, err := os.Open(arch)
@@ -431,6 +437,9 @@ func Extract(src, dst string) error {
 	if !ok || inner == "" {
 		return fmt.Errorf("%s is not inside an archive", src)
 	}
+	if KindOf(arch) == KindSQLite {
+		return ErrSQLiteTable
+	}
 	return extractInner(arch, inner, dst)
 }
 
@@ -537,6 +546,9 @@ func Materialize(p string) (string, error) {
 	if !ok || inner == "" {
 		return p, nil
 	}
+	if KindOf(arch) == KindSQLite {
+		return "", ErrSQLiteTable
+	}
 	st, err := os.Stat(arch)
 	if err != nil {
 		return "", err
@@ -581,4 +593,27 @@ func UniqueName(dir, name string) (string, error) {
 		}
 		candidate = fmt.Sprintf("%s-%d%s", base, i, ext)
 	}
+}
+
+// URI gives a path inside an archive or an SQLite database a scheme: zip://, tgz://, tar://, 7z:// or
+// sqlite://. Other paths stay as they are.
+func URI(p string) string {
+	arch, _, ok := Split(p)
+	if !ok {
+		return p
+	}
+	switch KindOf(arch) {
+	case KindZip:
+		return "zip://" + p
+	case KindTgz:
+		return "tgz://" + p
+	case KindTar:
+		return "tar://" + p
+	case KindSevenZip:
+		return "7z://" + p
+	case KindSQLite:
+		return "sqlite://" + p
+	case KindNone:
+	}
+	return p
 }

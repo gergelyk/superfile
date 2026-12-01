@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"cmp"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
@@ -24,6 +26,8 @@ func (m *model) copyPathChoiceKey(msg string) tea.Cmd {
 		form = "names"
 	case msg == "f":
 		form = "full"
+	case msg == "r" && m.notifyModel.InArchive():
+		form = "relative"
 	case msg == "g" && m.pathsInGitRepo(m.pathsToCopy(m.getFocusedFilePanel())):
 		form = "git"
 	case isCancelKey(msg):
@@ -55,16 +59,34 @@ func copiedPathsText(paths []string, form string) string {
 	for i, p := range paths {
 		switch {
 		case form == "full":
-			lines[i] = filepath.Base(remote.Label(p))
+			lines[i] = fullName(remote.Label(p))
 		case form == "names":
 			lines[i] = nameWithoutSuffix(p)
+		case form == "relative":
+			lines[i] = archiveRelative(p)
 		case form == "git" && !remote.IsPath(p):
 			lines[i] = gitRelativePath(p)
 		default:
-			lines[i] = remote.Label(p)
+			lines[i] = archive.URI(remote.Label(p))
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// archiveRelative is the path relative to the top of the archive, a path outside archives stays as it is
+func archiveRelative(p string) string {
+	if _, inner, ok := archive.Split(p); ok {
+		return cmp.Or(inner, ".")
+	}
+	return remote.Label(p)
+}
+
+// fullName is the file name, for a table or view it is preceded by the name of the database file
+func fullName(p string) string {
+	if arch, inner, ok := archive.Split(p); ok && inner != "" && archive.KindOf(arch) == archive.KindSQLite {
+		return filepath.Base(arch) + "/" + inner
+	}
+	return filepath.Base(p)
 }
 
 // pathsInGitRepo reports whether any of the paths is inside a directory that contains .git

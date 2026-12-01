@@ -201,6 +201,9 @@ func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 			return r.AddLines(common.FilePreviewRemoteText).Render(), kittyClear
 		}
 	} else if archive.Contains(itemPath) {
+		if _, _, isTable := archive.SQLiteTable(itemPath); isTable {
+			return r.AddLines(common.FilePreviewUnsupportedFormatText).Render(), kittyClear
+		}
 		fileInfo, infoErr = archive.Stat(itemPath)
 		if infoErr == nil && fileInfo.Mode().IsRegular() {
 			if fileInfo.Size() > maxArchivePreviewSize {

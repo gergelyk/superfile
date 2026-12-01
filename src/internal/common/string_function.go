@@ -163,6 +163,15 @@ func FilePanelItemRenderWithIcon(
 ) string {
 	isLink := mode&os.ModeSymlink != 0
 	style := GetElementIcon(name, mode.IsDir(), isLink, Config.Nerdfont)
+	if Config.Nerdfont {
+		// The archive package marks the tables and views of SQLite databases with these mode bits
+		switch {
+		case mode&os.ModeExclusive != 0:
+			style = icon.Style{Icon: "\uf0ce", Color: "#4fc3f7"}
+		case mode&os.ModeTemporary != 0:
+			style = icon.Style{Icon: "\uf06e", Color: "#ba68c8"}
+		}
+	}
 	if Config.Nerdfont && mode.IsDir() && !isLink {
 		switch kind {
 		case DirKindRepo:

@@ -30,6 +30,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 
+	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/pkg/thumbs"
 )
 
@@ -53,6 +54,8 @@ const (
 	kindSVG
 	kindJSON
 	kindPDF
+	kindCSV
+	kindTSV
 )
 
 var imageExts = map[string]bool{ //nolint:gochecknoglobals // shared app state
@@ -76,6 +79,10 @@ func detectKind(path string) kind {
 		return kindMermaid
 	case ext == ".pdf":
 		return kindPDF
+	case ext == ".csv":
+		return kindCSV
+	case ext == ".tsv":
+		return kindTSV
 	case ext == ".json":
 		return kindJSON
 	case ext == ".md" || ext == ".markdown":
@@ -150,6 +157,10 @@ type entry struct {
 	editors []Choice
 	// doc is a complete page that is served as it is, instead of rendering path
 	doc string
+	// table is the shown name of a table or view of the SQLite database path
+	table string
+	// database is set for the page that lists the tables of the SQLite database path
+	database bool
 }
 
 // Open serves path and opens it in a browser window. Pressing E or F4 in the
@@ -188,14 +199,26 @@ func URL(path string, editors []Choice) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if db, table, ok := archive.SQLiteTable(abs); ok {
+		return register(entry{path: db, table: table, editors: editors})
+	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		return "", err
+	}
+	if archive.IsSQLiteName(abs) && !info.IsDir() {
+		if _, _, dbErr := archive.SQLiteTables(abs); dbErr == nil {
+			return register(entry{path: abs, database: true, editors: editors})
+		}
 	}
 	if info.IsDir() {
 		return "", fmt.Errorf("%w: %s is a directory", ErrNotViewable, abs)
 	}
 
+	return register(entry{path: abs, editors: editors})
+}
+
+func register(e entry) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if srv == nil {
@@ -208,7 +231,7 @@ func URL(path string, editors []Choice) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(buf)
-	tokens[token] = entry{path: abs, editors: editors}
+	tokens[token] = e
 	return baseURL + "/v/" + token, nil
 }
 
@@ -231,6 +254,8 @@ func startServer() error {
 	mux.HandleFunc("/map/", handleMap)
 	mux.HandleFunc("/goto/", handleGoto)
 	mux.HandleFunc("/thumb/", handleThumb)
+	mux.HandleFunc("/dbgoto/", handleDBGoto)
+	mux.HandleFunc("/dbopen/", handleDBOpen)
 	srv = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderLimit}
 	baseURL = "http://" + ln.Addr().String()
 	go func() {
@@ -353,13 +378,31 @@ func handlePage(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(e.doc))
 		return
 	}
-	body, err := RenderPage(e.path, token, e.editors)
+	var body string
+	var err error
+	switch {
+	case e.database:
+		body, err = renderDBIndex(e, token)
+	case e.table != "":
+		body, err = renderDBPage(e, token, r)
+	default:
+		body, err = RenderPage(e.path, token, e.editors)
+	}
 	if err != nil {
 		body = page(filepath.Base(e.path), `<p class="err">`+html.EscapeString(err.Error())+`</p>`+
 			editorUI(token, e.editors))
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(body)) //nolint:gosec // reviewed
+}
+
+func renderDBPage(e entry, token string, r *http.Request) (string, error) {
+	pageNo, _ := strconv.Atoi(r.URL.Query().Get("p"))
+	body, _, err := renderTable(e.path, e.table, pageNo, token)
+	if err != nil {
+		return "", err
+	}
+	return page(e.table+" - "+filepath.Base(e.path), body+editorUI(token, e.editors)), nil
 }
 
 // RenderPage builds the HTML page for path. token identifies the file on the
@@ -427,6 +470,8 @@ func renderBody(path, rawURL string) (string, error) {
 	case kindSVG:
 		return toggledVisual(`<img class="img" src="`+html.EscapeString(rawURL)+`" alt="`+html.EscapeString(name)+`">`,
 			highlight(name, string(data))), nil
+	case kindCSV, kindTSV:
+		return toggled(csvTable(string(data), k == kindTSV), highlight(name, string(data))), nil
 	case kindHTML:
 		return toggled(sandboxFrame(string(data)), highlight(name, string(data))), nil
 	case kindMarkdown:
@@ -523,8 +568,9 @@ func page(title, body string) string {
 	return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>` + html.EscapeString(title) + `</title>
 <style>
 body{margin:0;background:#0d1117;color:#c9d1d9;font-family:sans-serif}
-header{padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:14px}
-html,body{height:100%}
+header{position:sticky;top:0;z-index:10;flex:none;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:14px}
+html{height:100%}
+body{min-height:100%}
 body{display:flex;flex-direction:column}
 main{padding:16px;flex:1;display:flex;flex-direction:column}
 main>div{flex:1}
@@ -550,11 +596,11 @@ body.has-imgs main{padding-left:156px}
 .center>.mxgraph{margin:auto!important}
 #pdf{display:flex;flex-direction:column;align-items:center;gap:12px;color:#8b949e}
 #pdf .pg{background:#fff;box-shadow:0 1px 4px #0008;overflow:hidden}
-#pdf.map{margin-left:148px}
-#minimap{position:fixed;left:0;top:0;bottom:0;width:136px;overflow-y:auto;background:#0d1117;border-right:1px solid #30363d;padding:8px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
-#minimap .th{background:#fff;overflow:hidden;cursor:pointer;flex:none;position:relative;outline:2px solid transparent}
-#minimap .th.cur{outline-color:#58a6ff}
-#minimap .th i{position:absolute;right:2px;bottom:2px;font:10px sans-serif;color:#fff;background:#000a;padding:0 3px;border-radius:2px}
+#pdf.map{margin-right:148px}
+#pagemap{position:fixed;right:0;top:0;bottom:0;width:136px;overflow-y:auto;background:#0d1117;border-left:1px solid #30363d;padding:8px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
+#pagemap .th{background:#fff;overflow:hidden;cursor:pointer;flex:none;position:relative;outline:2px solid transparent}
+#pagemap .th.cur{outline-color:#58a6ff}
+#pagemap .th i{position:absolute;right:2px;bottom:2px;font:10px sans-serif;color:#fff;background:#000a;padding:0 3px;border-radius:2px}
 .frame{width:100%;height:calc(100vh - 80px);border:0;background:#fff;border-radius:6px}
 .center{display:flex;height:100%;min-height:calc(100vh - 80px)}
 .center>*{margin:auto}
@@ -823,7 +869,7 @@ const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
 <tr><td>Up / Down / j / k</td><td>previous / next file, or image when the thumbnail column is shown</td></tr>
 <tr><td>Ctrl+Up / Down / j / k</td><td>go 10 files (images) at once</td></tr>
 <tr><td>Home / End</td><td>first / last file (image)</td></tr>
-<tr><td>PageUp / PageDown</td><td>scroll by a page (half in PDF)</td></tr>
+<tr><td>PageUp / PageDown</td><td>scroll by a page (half in PDF), previous / next page of rows of an SQLite table</td></tr>
 <tr><td>Shift+arrows / H J K L</td><td>scroll, also a zoomed image</td></tr>
 <tr><td>Tab</td><td>on an image: show or hide the column of image thumbnails; otherwise switch to the other view</td></tr>
 <tr><td>Delete, Shift+Delete</td><td>move to trash, delete permanently (asks in the file manager)</td></tr>
@@ -1195,7 +1241,7 @@ const outlineScript = `<script>
 </script>`
 
 // pdfScript renders the pages of a PDF file with pdf.js. Pages are drawn when they get close to the window.
-// + and - change the zoom, f and r restore it. A minimap with all pages is shown on the left.
+// + and - change the zoom, f and r restore it. A minimap with all pages is shown on the right.
 const pdfScript = `<script type="module">
 const root = document.getElementById('pdf');
 let scale = 1;
@@ -1239,7 +1285,7 @@ try {
     }
   };
   const mini = document.createElement('div');
-  mini.id = 'minimap';
+  mini.id = 'pagemap';
   document.body.append(mini);
   root.classList.add('map');
   const tw = 112;

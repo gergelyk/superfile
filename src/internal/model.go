@@ -894,7 +894,12 @@ func (m *model) saveLastPanels() {
 			}
 			continue
 		}
-		state.Panels = append(state.Panels, m.fileModel.FilePanels[i].Location)
+		loc := m.fileModel.FilePanels[i].Location
+		// An archive or database is restored as its file, selected in the parent directory
+		if arch, _, ok := archive.Split(loc); ok {
+			loc = arch
+		}
+		state.Panels = append(state.Panels, loc)
 	}
 	if len(state.Panels) == 0 {
 		state.Panels = []string{m.lastLocalDir()}

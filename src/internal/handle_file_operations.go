@@ -662,7 +662,7 @@ func (m *model) chooserFileWriteAndQuit(path string) error {
 func (m *model) openFileWithEditor() tea.Cmd {
 	panel := m.getFocusedFilePanel()
 	// Check if panel is empty
-	if panel.Empty() {
+	if panel.Empty() || m.rejectTable(panel.GetFocusedItem().Location) {
 		return nil
 	}
 
@@ -902,6 +902,9 @@ func (m *model) openWithEditor() tea.Cmd {
 		return nil
 	}
 	item := panel.GetFocusedItem()
+	if m.rejectTable(item.Location) {
+		return nil
+	}
 	list := editors.Resolve(item.Location, item.Directory)
 	if len(list) == 1 {
 		return m.runEditor(list[0], item.Location)
@@ -915,6 +918,15 @@ func (m *model) openWithEditor() tea.Cmd {
 	m.pickerPurpose = pickEditor
 	m.editorPicker.Open("Open with", names)
 	return nil
+}
+
+// rejectTable tells the user that a table of an SQLite database cannot be edited or opened with an editor
+func (m *model) rejectTable(path string) bool {
+	if _, _, ok := archive.SQLiteTable(path); !ok {
+		return false
+	}
+	m.showNotify("Not available", "Tables of SQLite databases cannot be edited. Use the viewer (v).", notify.NoAction)
+	return true
 }
 
 // noProperty is the picker item that removes the property column
@@ -1179,12 +1191,25 @@ func (m *model) copyPath() {
 	if count := panel.SelectedCount(); count > 0 {
 		title = fmt.Sprintf("Copy %d paths?", count)
 	}
-	if m.pathsInGitRepo(m.pathsToCopy(panel)) {
-		m.showNotify(title, "Absolute, name, full name, or git-relative", notify.CopyPathAction)
-		return
+	inRepo := m.pathsInGitRepo(m.pathsToCopy(panel))
+	inArchive := slices.ContainsFunc(m.pathsToCopy(panel), func(p string) bool {
+		_, _, ok := archive.Split(p)
+		return ok
+	})
+	content := "Absolute, name, or full name"
+	if inArchive {
+		content = "Absolute, name, full name, or relative to the archive"
 	}
-	m.showNotify(title, "Absolute, name, or full name", notify.CopyPathAction)
-	m.notifyModel.SetNoGit()
+	if inRepo {
+		content = "Absolute, name, full name, or git-relative"
+	}
+	m.showNotify(title, content, notify.CopyPathAction)
+	if !inRepo {
+		m.notifyModel.SetNoGit()
+	}
+	if inArchive {
+		m.notifyModel.SetInArchive()
+	}
 }
 
 func (m *model) writeClipboard(text string) error {

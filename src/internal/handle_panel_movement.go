@@ -92,6 +92,9 @@ func (m *model) enterPanel() tea.Cmd {
 
 func (m *model) executeOpenCommand() tea.Cmd {
 	panel := m.getFocusedFilePanel()
+	if _, _, ok := archive.SQLiteTable(panel.GetFocusedItem().Location); ok {
+		return m.viewFile()
+	}
 	return m.withLocalCopy(panel.GetFocusedItem().Location, false, func(local string) tea.Cmd {
 		launchOpen(local)
 		return nil

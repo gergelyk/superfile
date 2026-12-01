@@ -173,6 +173,9 @@ func splitAll(paths []string) (string, []string, error) {
 
 //nolint:nonamedreturns // documents results
 func rewrite(arch string, mapName mapFunc, adds func(sink) error) (err error) {
+	if KindOf(arch) == KindSQLite {
+		return ErrSQLiteTable
+	}
 	if KindOf(arch) == KindSevenZip {
 		return ErrReadOnly
 	}

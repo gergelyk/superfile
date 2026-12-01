@@ -17,6 +17,8 @@ type Model struct {
 	wide bool
 	// noGit hides the git button of the copy path dialog
 	noGit bool
+	// inArchive adds the button for the path relative to the top of the archive
+	inArchive bool
 }
 
 func New(open bool, title string, content string, confirmAction ConfirmActionType) Model {
@@ -35,6 +37,14 @@ func (m *Model) SetWide() {
 
 func (m *Model) SetNoGit() {
 	m.noGit = true
+}
+
+func (m *Model) SetInArchive() {
+	m.inArchive = true
+}
+
+func (m *Model) InArchive() bool {
+	return m.inArchive
 }
 
 func (m *Model) GetTitle() string {
@@ -80,6 +90,9 @@ func (m *Model) Render(maxWidth int) string {
 		inputKeysText = common.ModalConfirm.Render(" (a) Abs ") + gap +
 			common.ModalConfirm.Render(" (n) Name ") + gap +
 			common.ModalConfirm.Render(" (f) Full ") + gap
+		if m.inArchive {
+			inputKeysText += common.ModalConfirm.Render(" (r) Rel ") + gap
+		}
 		if !m.noGit {
 			inputKeysText += common.ModalConfirm.Render(" (g) Git ") + gap
 		}

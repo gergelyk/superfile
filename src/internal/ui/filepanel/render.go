@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/yorukot/superfile/src/config/icon"
+	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui"
@@ -208,7 +209,15 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) int {
 // hasStatusRow tells whether the panel has a row with the git status and the thumbnails.
 // Inside a repository the row is there before the status arrives, so that the list does not change size.
 func (m *Model) hasStatusRow() bool {
-	return m.GitInfo != "" || m.GitMarkSpace || m.Thumbnails != ThumbnailsNone
+	return m.GitInfo != "" || m.GitMarkSpace || m.Thumbnails != ThumbnailsNone || m.archiveURI() != ""
+}
+
+// archiveURI is the location with a scheme when the panel is inside an archive or a database
+func (m *Model) archiveURI() string {
+	if uri := archive.URI(m.Location); uri != m.Location {
+		return uri
+	}
+	return ""
 }
 
 // Colors of the thumbnails state, and the room around the git status and the filter
@@ -246,6 +255,10 @@ func (m *Model) statusParts(width int) (string, string) {
 	if m.GitInfo != "" {
 		colored := colorGitInfo(m.GitInfo, style)
 		right = ansi.Truncate(colored, max(width-ansi.StringWidth(left)-statusGap, 1), "...") + style.Render(" ")
+	}
+	if uri := m.archiveURI(); uri != "" && left == "" {
+		room := max(width-ansi.StringWidth(right)-statusGap, 1)
+		left = style.Render(" " + common.TruncateTextBeginning(uri, room-1, "..."))
 	}
 	return left, right
 }
