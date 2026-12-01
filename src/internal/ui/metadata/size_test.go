@@ -104,7 +104,9 @@ func TestPropertyValue(t *testing.T) {
 	assert.Empty(t, PropertyValue(filepath.Dir(path), dirInfo, propActualSize))
 	assert.Empty(t, PropertyValue(filepath.Dir(path), dirInfo, propDiskSize))
 	assert.Equal(t, "...", PropertyValue(filepath.Dir(path), dirInfo, propActualSizeAll))
-	assert.Equal(t, "rw------- / 600", PropertyValue(path, info, keyPermissions))
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, "rw------- / 600", PropertyValue(path, info, keyPermissions))
+	}
 
 	ready := make(chan struct{}, 1)
 	SetPropertyNotifier(func() { ready <- struct{}{} })
