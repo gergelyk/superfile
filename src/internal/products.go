@@ -27,6 +27,9 @@ const (
 	pickProperty
 	pickProduct
 	pickContainer
+	pickBranch
+	pickStage
+	pickLog
 )
 
 // Indexes of the products in the picker
@@ -122,6 +125,7 @@ type ProductsDoneMsg struct {
 // ApplyToModel shows the result
 func (msg ProductsDoneMsg) ApplyToModel(m *model) tea.Cmd {
 	m.fileModel.UpdateFilePanelsIfNeeded(true)
+	m.invalidateGitInfo()
 	m.notifyModel = notify.New(true, msg.title, msg.text, notify.NoAction)
 	return nil
 }

@@ -156,6 +156,9 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.FocusOnMetaData, msg):
 		return m.focusOnMetadata()
 
+	case slices.Contains(common.Hotkeys.GitMenu, msg):
+		m.openGitMenu()
+
 	case slices.Contains(common.Hotkeys.FocusOnClipboard, msg):
 		if m.focusPanel == clipboardFocus {
 			m.clipboard.SetCut(false)
@@ -464,6 +467,9 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 			m.confirmPinName()
 			return nil
 		}
+		if m.typingModal.git != nil {
+			return m.confirmGitInput()
+		}
 		if m.typingModal.md5Sources != nil {
 			return m.confirmMD5Name()
 		}
@@ -490,6 +496,9 @@ func (m *model) notifyModelOpenKey(msg string) tea.Cmd {
 	}
 	if m.notifyModel.GetConfirmAction() == notify.CopyPathAction {
 		return m.copyPathChoiceKey(msg)
+	}
+	if m.notifyModel.GetConfirmAction() == notify.GitAction {
+		return m.gitChoiceKey(msg)
 	}
 	isCancel := slices.Contains(common.Hotkeys.CancelTyping, msg) || slices.Contains(common.Hotkeys.QuitKeys(), msg)
 	isConfirm := slices.Contains(common.Hotkeys.ConfirmTyping, msg) || isSpaceKey(msg)
@@ -524,8 +533,10 @@ func (m *model) handleNotifyModelCancel(action notify.ConfirmActionType) tea.Cmd
 		m.pendingUnmount = ""
 	case notify.RestoreBackupAction:
 		m.pendingRestoreItem = nil
+	case notify.GitConfirmAction:
+		m.pendingGit = nil
 	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction,
-		notify.TransferChoiceAction, notify.CopyPathAction:
+		notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction:
 		// Do nothing
 	default:
 		slog.Error("Unknown type of action", "action", action)
@@ -555,7 +566,9 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 		return m.confirmUnmount()
 	case notify.RestoreBackupAction:
 		return m.confirmRestore()
-	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction:
+	case notify.GitConfirmAction:
+		return m.confirmGitPending()
+	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction:
 		// Ignore
 	default:
 		slog.Error("Unknown type of action", "action", action)
@@ -604,6 +617,12 @@ func (m *model) sortOptionsKey(msg string) {
 
 // Handles key inputs inside the editor picker
 func (m *model) editorPickerKey(msg string) tea.Cmd {
+	if m.pickerPurpose == pickStage && (isSpaceKey(msg) || msg == "a" || msg == "n") {
+		return m.gitStagingKey(msg)
+	}
+	if m.pickerPurpose == pickBranch && m.gitBranchFilterKey(msg) {
+		return nil
+	}
 	switch {
 	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg),
 		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg),
@@ -620,6 +639,9 @@ func (m *model) editorPickerKey(msg string) tea.Cmd {
 	case slices.Contains(common.Hotkeys.PageDown, msg):
 		m.editorPicker.PageDown()
 	default:
+		if m.editorPicker.Side != nil {
+			break
+		}
 		if m.editorPicker.Highlight {
 			if m.editorPicker.SelectLabel(msg) {
 				return m.confirmEditorPicker()

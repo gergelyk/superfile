@@ -84,6 +84,8 @@ func (m *Model) Render(maxWidth int) string {
 			inputKeysText += common.ModalConfirm.Render(" (g) Git ") + gap
 		}
 		inputKeysText += common.ModalCancelInputText
+	case GitAction:
+		inputKeysText = common.ModalCancelInputText
 	case NoAction, BulkRenameRetryAction:
 		inputKeysText = common.ModalOkayInputText
 	default:

@@ -771,6 +771,8 @@ const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
 <tr><td>F5 / F6</td><td>copy / move to the next panel</td></tr>
 <tr><td>Ctrl+N / Shift+N</td><td>copy / move to panel N (0-9)</td></tr>
 <tr><td>Tab / v / F3</td><td>switch rendered and source view</td></tr>
+<tr><td>n</td><td>Markdown: break lines at line ends or not</td></tr>
+<tr><td>m</td><td>Markdown: monospaced or regular font</td></tr>
 <tr><td>/</td><td>search</td></tr>
 <tr><td>+ / - / f / r</td><td>zoom in / out / fit / reset</td></tr>
 <tr><td>h j k l</td><td>scroll</td></tr>
@@ -907,15 +909,28 @@ addEventListener('keydown', e => {
 const markdownScript = `<script type="module">
 const frame = document.getElementById('md');
 const text = JSON.parse(document.getElementById('data').textContent);
-try {
-  const { marked } = await import('https://cdn.jsdelivr.net/npm/marked@12/lib/marked.esm.js');
-  const css = 'body{font-family:sans-serif;max-width:860px;margin:16px auto;padding:0 16px;line-height:1.5}' +
-    'pre,code{background:#f3f3f3}pre{padding:8px;overflow:auto}img{max-width:100%}' +
-    'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}';
-  frame.srcdoc = '<style>' + css + '</style>' + marked.parse(text);
-} catch (e) {
-  frame.srcdoc = '<pre>Cannot render Markdown: ' + String(e).replace(/</g, '&lt;') + '</pre>';
-}
+let breaks = true;
+let mono = false;
+const render = async () => {
+  try {
+    const { marked } = await import('https://cdn.jsdelivr.net/npm/marked@12/lib/marked.esm.js');
+    const css = 'body{font-family:' + (mono ? 'monospace' : 'sans-serif') + ';max-width:860px;margin:16px auto;padding:0 16px;line-height:1.5}' +
+      'pre,code{background:#f3f3f3}pre{padding:8px;overflow:auto}img{max-width:100%}' +
+      'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}';
+    const y = frame.contentWindow ? frame.contentWindow.scrollY : 0;
+    frame.srcdoc = '<style>' + css + '</style>' + marked.parse(text, { breaks });
+    frame.onload = () => frame.contentWindow.scrollTo(0, y);
+  } catch (e) {
+    frame.srcdoc = '<pre>Cannot render Markdown: ' + String(e).replace(/</g, '&lt;') + '</pre>';
+  }
+};
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || (e.key !== 'n' && e.key !== 'm') || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (e.key === 'n') breaks = !breaks; else mono = !mono;
+  render();
+});
+render();
 </script>`
 
 const mermaidScript = `<script type="module">

@@ -75,14 +75,7 @@ func (m *model) pathsInGitRepo(paths []string) bool {
 }
 
 func inGitRepo(p string) bool {
-	for dir := p; ; dir = filepath.Dir(dir) {
-		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-			return true
-		}
-		if dir == filepath.Dir(dir) {
-			return false
-		}
-	}
+	return findGitRoot(p) != ""
 }
 
 func nameWithoutSuffix(p string) string {

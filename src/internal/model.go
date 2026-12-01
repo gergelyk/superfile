@@ -125,6 +125,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	panelCmd = m.updateComponentState(msg)
 
 	m.updateModelStateAfterMsg()
+	gitCmd := tea.Batch(m.refreshGitInfo(), m.refreshThumbInfo())
 	if m.sidebarShown != m.sidebarVisible() {
 		resizeCmd = tea.Batch(resizeCmd, m.setMainModelDimensions())
 	}
@@ -133,7 +134,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	metadataCmd = tea.Batch(m.getMetadataCmd(), m.getSelectionUsageCmd())
 
 	return m, tea.Batch(sidebarCmd, helpMenuCmd, inputCmd, updateCmd,
-		panelCmd, metadataCmd, filePreviewCmd, resizeCmd, m.spinnerCmd())
+		panelCmd, metadataCmd, filePreviewCmd, resizeCmd, m.spinnerCmd(), gitCmd)
 }
 
 func (m *model) handleMouseMsg(msg tea.MouseMsg) {

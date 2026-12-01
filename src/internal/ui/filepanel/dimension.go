@@ -53,5 +53,8 @@ func (m *Model) PanelElementHeight() int {
 	if m.NeedRenderHeaders() {
 		headerHeight = ColumnHeaderHeight
 	}
+	if m.hasStatusRow() {
+		headerHeight++
+	}
 	return m.GetMainPanelHeight() - contentPadding - headerHeight
 }

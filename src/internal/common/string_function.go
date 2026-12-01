@@ -16,6 +16,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/yorukot/superfile/src/config/icon"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
@@ -87,9 +88,14 @@ func FilePanelItemRenderWithIcon(
 	extWidth int,
 	stemWidth int,
 	linkTarget string,
+	isRepo bool,
 ) string {
 	isLink := mode&os.ModeSymlink != 0
 	style := GetElementIcon(name, mode.IsDir(), isLink, Config.Nerdfont)
+	if isRepo && Config.Nerdfont && mode.IsDir() && !isLink {
+		// The icon of the .git directory, in the color of the other directories
+		style.Icon = icon.Folders[".git"].Icon
+	}
 	iconData := style.Icon + "  "
 	nameStyle := FileNameStyle(mode, isSelected)
 	suffixColumn := RenderSuffixColumn(name, nameStyle, bgColor, mode, extWidth)

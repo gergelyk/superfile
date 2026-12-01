@@ -161,6 +161,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.GitMenu,
+			description:    "Git: top dir (t), log (l), branches (b/B), commit (c/C/a/A), push (p/P), pull (u), previous branch (z), discard (x/X)",
+			hotkeyWorkType: normalType,
+		},
+		{
 			hotkey:         common.Hotkeys.FocusOnClipboard,
 			description:    "Focus clipboard (c: copied, x: cut)",
 			hotkeyWorkType: globalType,

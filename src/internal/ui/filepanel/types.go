@@ -22,7 +22,15 @@ type Model struct {
 	cursor      int
 	renderIndex int
 	IsFocused   bool
-	Location    string
+	// GitInfo is the branch and status of the repository of the directory, shown in the bottom left corner
+	GitInfo string
+	// GitMarks are the git status marks of the items by name, nil outside of a repository
+	GitMarks map[string]GitMark
+	// GitRepos are the names of the subdirectories that contain .git
+	GitRepos map[string]bool
+	// Thumbnails tells the state of the .thumbs directory, shown in the bottom right corner
+	Thumbnails ThumbnailState
+	Location   string
 
 	// BookmarkName is the name of the bookmark the panel was opened from, while the panel stays inside
 	// BookmarkLocation
@@ -66,6 +74,21 @@ type directoryRecord struct {
 }
 
 // Element within a file panel
+// ThumbnailState is the state of the thumbnails of the directory
+type ThumbnailState int
+
+const (
+	ThumbnailsNone ThumbnailState = iota
+	ThumbnailsUpToDate
+	ThumbnailsOutdated
+)
+
+// GitMark is the status character of an item and its color
+type GitMark struct {
+	Char  string
+	Color string
+}
+
 type Element struct {
 	Name      string
 	Location  string

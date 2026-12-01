@@ -45,6 +45,7 @@ func (msg PasteOperationMsg) ApplyToModel(m *model) tea.Cmd {
 		m.clipboard.Reset(false)
 	}
 	m.fileModel.UpdateFilePanelsIfNeeded(true)
+	m.invalidateGitInfo()
 	return nil
 }
 
@@ -70,6 +71,7 @@ func (msg CreateOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	if msg.state == processbar.Successful {
 		m.focusItem(msg.path)
 	}
+	m.invalidateGitInfo()
 	return nil
 }
 
@@ -101,6 +103,7 @@ func NewDeleteOperationMsg(state processbar.ProcessState, reqID int) DeleteOpera
 func (msg DeleteOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	// Remove selection
 	m.getFocusedFilePanel().ResetSelected()
+	m.invalidateGitInfo()
 	return nil
 }
 
@@ -140,6 +143,7 @@ func (msg CompressOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	if msg.state == processbar.Successful {
 		m.focusItem(msg.path)
 	}
+	m.invalidateGitInfo()
 	return nil
 }
 
@@ -158,7 +162,8 @@ func NewExtractOperationMsg(state processbar.ProcessState, reqID int) ExtractOpe
 	}
 }
 
-func (msg ExtractOperationMsg) ApplyToModel(_ *model) tea.Cmd {
+func (msg ExtractOperationMsg) ApplyToModel(m *model) tea.Cmd {
+	m.invalidateGitInfo()
 	return nil
 }
 

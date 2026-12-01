@@ -164,3 +164,46 @@ func parseName(thumb string) (string, string, bool) {
 	}
 	return stem[:i] + ext, sum, true
 }
+
+// Status tells whether the directory has a thumbnails directory and whether its thumbnails are up to date:
+// every image has one and none of them is outdated or left without its image.
+func Status(dir string) (bool, bool) {
+	thumbEntries, err := os.ReadDir(filepath.Join(dir, Dir))
+	if err != nil {
+		return false, false
+	}
+	return true, imagesHaveThumbs(dir) && thumbsAreCurrent(dir, thumbEntries)
+}
+
+func imagesHaveThumbs(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if e.IsDir() || !Supported(e.Name()) {
+			continue
+		}
+		original := filepath.Join(dir, e.Name())
+		if thumb := Path(original); thumb != "" && Lookup(original) != thumb {
+			return false
+		}
+	}
+	return true
+}
+
+func thumbsAreCurrent(dir string, thumbEntries []os.DirEntry) bool {
+	for _, e := range thumbEntries {
+		if e.IsDir() || !Supported(e.Name()) {
+			continue
+		}
+		original, sum, ok := parseName(e.Name())
+		if !ok {
+			return false
+		}
+		if current, err := checksum(filepath.Join(dir, original)); err != nil || current != sum {
+			return false
+		}
+	}
+	return true
+}

@@ -33,7 +33,8 @@ func (m *Model) renderFileName(indexElement int, columnWidth int) string {
 	selectBox := m.renderSelectBox(isSelected)
 
 	// Calculate the actual prefix width for proper alignment
-	prefixWidth := ansi.StringWidth(cursor+" ") + ansi.StringWidth(selectBox)
+	gitMark := m.renderGitMark(elem.Name, indexElement)
+	prefixWidth := ansi.StringWidth(cursor+" ") + ansi.StringWidth(selectBox) + ansi.StringWidth(gitMark)
 	var mode os.FileMode
 	if elem.Info != nil {
 		mode = elem.Info.Mode()
@@ -56,8 +57,32 @@ func (m *Model) renderFileName(indexElement int, columnWidth int) string {
 		extWidth,
 		stemWidth,
 		linkTarget,
+		elem.Directory && m.GitRepos[elem.Name],
 	)
-	return common.FilePanelCursorStyle.Background(m.rowBG(indexElement)).Render(cursor+" ") + selectBox + renderedName
+	return common.FilePanelCursorStyle.Background(m.rowBG(indexElement)).
+		Render(cursor+" ") +
+		selectBox + gitMark + renderedName
+}
+
+// gitMarkWidth is the room of the git status mark, which is only there inside of a repository
+func gitMarkWidth(m *Model) int {
+	if m.GitMarks == nil {
+		return 0
+	}
+	return 2 //nolint:mnd // the status character and a space
+}
+
+// renderGitMark draws the git status of the item before its name
+func (m *Model) renderGitMark(name string, indexElement int) string {
+	if m.GitMarks == nil {
+		return ""
+	}
+	style := lipgloss.NewStyle().Background(m.rowBG(indexElement))
+	mark, ok := m.GitMarks[name]
+	if !ok {
+		return style.Render("  ")
+	}
+	return style.Foreground(lipgloss.Color(mark.Color)).Render(mark.Char + " ")
 }
 
 // The renderer of delimiter spaces. It has a strict fixed size that depends only on the delimiter string.
@@ -308,6 +333,6 @@ func (m *Model) visibleNameWidth() int {
 		style := common.GetElementIcon(elem.Name, elem.Directory, false, common.Config.Nerdfont)
 		iconWidth = max(iconWidth, ansi.StringWidth(style.Icon+"  "))
 	}
-	prefix := ansi.StringWidth(emptyCursor+" ") + ansi.StringWidth(m.renderSelectBox(false))
+	prefix := ansi.StringWidth(emptyCursor+" ") + ansi.StringWidth(m.renderSelectBox(false)) + gitMarkWidth(m)
 	return prefix + iconWidth + extWidth + stemWidth + 1
 }

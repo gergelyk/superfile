@@ -49,7 +49,8 @@ func (m *Model) Render(focused bool, index int) string {
 	if m.NeedRenderHeaders() {
 		m.renderColumnHeaders(r)
 	}
-	m.renderFileEntries(r)
+	count := m.renderFileEntries(r)
+	m.renderStatusRow(r, count)
 	return r.Render()
 }
 
@@ -155,13 +156,15 @@ func (m *Model) renderFooter(r *rendering.Renderer, selectedCount uint) {
 		sortLabel = sortIcon + " " + sortLabel
 	}
 
+	items := [][]string{{cursorStr}}
 	if common.Config.ShowPanelFooterInfo {
-		r.SetBorderInfoItems(sortLabel, modeLabel, cursorStr)
-		if r.AreInfoItemsTruncated() {
-			r.SetBorderInfoItems(sortIcon, modeIcon, cursorStr)
+		items = [][]string{{sortLabel, modeLabel, cursorStr}, {sortIcon, modeIcon, cursorStr}}
+	}
+	for _, it := range items {
+		r.SetBorderInfoItems(it...)
+		if !r.AreInfoItemsTruncated() {
+			break
 		}
-	} else {
-		r.SetBorderInfoItems(cursorStr)
 	}
 }
 
@@ -173,10 +176,10 @@ func (m *Model) renderColumnHeaders(r *rendering.Renderer) {
 	r.AddLines(builder.String())
 }
 
-func (m *Model) renderFileEntries(r *rendering.Renderer) {
+// renderFileEntries adds the rows of the files and returns how many rows it added
+func (m *Model) renderFileEntries(r *rendering.Renderer) int {
 	if m.Empty() {
-		m.renderCenteredText(r, m.emptyText())
-		return
+		return m.renderCenteredText(r, m.emptyText())
 	}
 	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
 	columns := m.displayColumns()
@@ -193,6 +196,72 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) {
 		}
 		r.AddLines(builder.String())
 	}
+	return end - m.renderIndex
+}
+
+// hasStatusRow tells whether the last row of the panel shows the git status and the thumbnails
+func (m *Model) hasStatusRow() bool {
+	return m.GitInfo != "" || m.Thumbnails != ThumbnailsNone
+}
+
+// Colors of the thumbnails state, and the room around the git status
+const (
+	statusGap           = 2
+	thumbsUpToDateColor = "#9ece6a"
+	thumbsOutdatedColor = "#ff9e64"
+)
+
+// renderStatusRow pads the entries area and adds the row with the state of the thumbnails on the left
+// and the branch and git status on the right
+func (m *Model) renderStatusRow(r *rendering.Renderer, used int) {
+	if !m.hasStatusRow() {
+		return
+	}
+	for range max(m.PanelElementHeight()-used, 0) {
+		r.AddLines("")
+	}
+	width := m.GetContentWidth()
+	bg := common.FilePanelBGColor
+	style := lipgloss.NewStyle().Background(bg)
+	left := ""
+	if m.Thumbnails != ThumbnailsNone {
+		mark, color := "✓", thumbsUpToDateColor
+		if m.Thumbnails == ThumbnailsOutdated {
+			mark, color = "↻", thumbsOutdatedColor
+		}
+		text := style.Render(" Thumbnails ")
+		if m.Thumbnails == ThumbnailsOutdated {
+			text = style.Foreground(lipgloss.Color(color)).Render(" Thumbnails ")
+		}
+		left = text + style.Foreground(lipgloss.Color(color)).Render(mark)
+		if ansi.StringWidth(left) > width/2 {
+			left = style.Render(" ") + style.Foreground(lipgloss.Color(color)).Render(mark)
+		}
+	}
+	right := ""
+	if m.GitInfo != "" {
+		colored := colorGitInfo(m.GitInfo, style)
+		right = ansi.Truncate(colored, max(width-ansi.StringWidth(left)-statusGap, 1), "...") + style.Render(" ")
+	}
+	pad := max(width-ansi.StringWidth(left)-ansi.StringWidth(right), 0)
+	r.AddLines(left + style.Render(strings.Repeat(" ", pad)) + right)
+}
+
+// colorGitInfo colors the parts of the git status: the branch, ahead and behind, the counts of staged,
+// modified, untracked and conflicted files, and the clean mark
+func colorGitInfo(info string, base lipgloss.Style) string {
+	colors := map[rune]string{
+		'↑': "#7aa2f7", '↓': "#bb9af7", '+': "#9ece6a", '~': "#e0af68", '?': "#7dcfff", '!': "#f7768e", '✓': "#9ece6a",
+	}
+	words := strings.Split(info, " ")
+	for i, w := range words {
+		color, ok := colors[[]rune(w + " ")[0]]
+		if !ok {
+			color = "#bb9af7" // the icon and the name of the branch
+		}
+		words[i] = base.Foreground(lipgloss.Color(color)).Render(w)
+	}
+	return strings.Join(words, base.Render(" "))
 }
 
 func (m *Model) getSortInfo() (string, string) {
@@ -274,7 +343,7 @@ func (m *Model) renderRenameInput() string {
 }
 
 // renderCenteredText places a one line message in the middle of the entries area
-func (m *Model) renderCenteredText(r *rendering.Renderer, text string) {
+func (m *Model) renderCenteredText(r *rendering.Renderer, text string) int {
 	text = strings.TrimLeft(ansi.Strip(text), " ")
 	width := m.GetContentWidth()
 	pad := max(0, (width-ansi.StringWidth(text))/2) //nolint:mnd // half of the free space
@@ -283,6 +352,7 @@ func (m *Model) renderCenteredText(r *rendering.Renderer, text string) {
 		r.AddLines("")
 	}
 	r.AddLines(common.FilePanelStyle.Render(strings.Repeat(" ", pad) + text))
+	return top + 1
 }
 
 // emptyText tells why the panel has no elements

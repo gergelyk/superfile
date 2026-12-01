@@ -857,12 +857,21 @@ func (m *model) openPropertyPicker() {
 }
 
 func (m *model) confirmEditorPicker() tea.Cmd {
+	if m.pickerPurpose == pickStage {
+		return m.confirmGitStaging()
+	}
 	idx := m.editorPicker.Cursor
 	m.editorPicker.Close()
 	purpose := m.pickerPurpose
 	m.pickerPurpose = pickEditor
 	if purpose == pickProduct {
 		return m.generateProduct(idx)
+	}
+	if purpose == pickLog {
+		return m.confirmGitLog(idx)
+	}
+	if purpose == pickBranch {
+		return m.confirmGitBranch(idx)
 	}
 	if purpose == pickContainer {
 		return m.openContainer(idx)

@@ -43,6 +43,7 @@ toggle_reverse_sort = ['t', '']
 #-- Focus Manipulation
 focus_on_metadata = ['m', '']
 focus_on_process_bar = ['p', '']
+git_menu = ['g', '']
 focus_on_clipboard = ['c', '']
 focus_on_sidebar = ['b', '']
 

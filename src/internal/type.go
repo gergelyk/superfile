@@ -83,6 +83,20 @@ type model struct {
 	remoteModal     remotemodal.Model
 	sortModal       sortmodel.Model
 	editorPicker    editorpicker.Model
+	// gitInfos caches the branch and status shown in the file panels, by directory
+	gitInfos map[string]gitInfoEntry
+	// thumbInfos caches the state of the thumbnails shown in the file panels, by directory
+	thumbInfos map[string]thumbInfoEntry
+	// gitDir, gitBranches and gitStaging hold the state of the git dialogs
+	gitDir      string
+	gitBranches []gitBranch
+	// gitBranchFilter is the text typed in the branch picker to search
+	gitBranchFilter string
+	// gitBranchSearching is true while typing goes to the filter, it starts with /
+	gitBranchSearching bool
+	gitLog             []gitLogItem
+	pendingGit         *gitPending
+	gitStaging         *gitStaging
 	// pickerPurpose tells what editorPicker lists, as it is also used for other choices than editors
 	pickerPurpose pickerPurpose
 	// pendingContainers are the names of the containers listed in the picker
@@ -140,6 +154,8 @@ type typingModal struct {
 	md5Sources []string
 	// pinLocation is set when the modal asks for the name of a bookmark for that location
 	pinLocation string
+	// git is set when the modal asks for a git branch name or commit message
+	git *gitOp
 	// The name up to nameSelectEnd (runes) is selected, typing replaces it
 	nameSelected  bool
 	nameSelectEnd int

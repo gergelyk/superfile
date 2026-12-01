@@ -171,6 +171,7 @@ type HotkeysType struct {
 	FocusOnSidebar    []string `toml:"focus_on_sidebar"`
 	FocusOnMetaData   []string `toml:"focus_on_metadata"`
 	FocusOnClipboard  []string `toml:"focus_on_clipboard"`
+	GitMenu           []string `toml:"git_menu"`
 
 	FilePanelItemCreate     []string `toml:"file_panel_item_create" comment:"create file/directory and rename "`
 	FilePanelDirCreate      []string `toml:"file_panel_dir_create"`

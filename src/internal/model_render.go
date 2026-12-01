@@ -76,6 +76,9 @@ func (m *model) typineModalRender() string {
 	if m.typingModal.pinLocation != "" {
 		previewPath = remote.Label(m.typingModal.pinLocation)
 	}
+	if g := m.typingModal.git; g != nil {
+		previewPath = g.title
+	}
 
 	fileLocation := common.FilePanelTopDirectoryIconStyle.Render(" "+icon.Directory+icon.Space) +
 		common.FilePanelTopPathStyle.Render(
@@ -88,6 +91,9 @@ func (m *model) typineModalRender() string {
 	}
 	if m.typingModal.md5Sources != nil {
 		confirmLabel = "Generate"
+	}
+	if g := m.typingModal.git; g != nil {
+		confirmLabel = g.confirm
 	}
 	confirm := common.ModalConfirm.Render(" (" + common.Hotkeys.ConfirmTyping[0] + ") " + confirmLabel + " ")
 	errLine := common.ProcessErrorStyle.Render(

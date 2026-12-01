@@ -16,5 +16,7 @@ const (
 	UnmountAction
 	TransferChoiceAction
 	CopyPathAction
+	GitAction
 	RestoreBackupAction
+	GitConfirmAction
 )
