@@ -274,6 +274,20 @@ func gitUsable(dir string) bool {
 	return !remote.IsPath(dir) && !archive.IsLocation(dir)
 }
 
+// insideRepo tells whether a .git entry exists in the directory or in one of its parents
+func insideRepo(dir string) bool {
+	for {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
 // gitInfoMsg carries the branch and status of the repository that contains dir
 type gitInfoMsg struct {
 	BaseMessage
@@ -388,10 +402,13 @@ func (m *model) refreshGitInfo() tea.Cmd {
 		p := &m.fileModel.FilePanels[i]
 		if !gitUsable(p.Location) {
 			p.GitInfo, p.GitMarks, p.SpecialDirs, p.Thumbnails = "", nil, nil, filepanel.ThumbnailsNone
+			p.GitMarkSpace = false
 			continue
 		}
 		e, known := m.gitInfos[p.Location]
 		p.GitInfo, p.GitMarks, p.SpecialDirs = e.text, e.marks, e.repos
+		// The room of the marks depends on the directory only, so it never changes when the status arrives
+		p.GitMarkSpace = insideRepo(p.Location)
 		if e.loading || (known && time.Since(e.fetched) < gitInfoRefresh) {
 			continue
 		}

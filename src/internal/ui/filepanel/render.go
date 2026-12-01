@@ -205,9 +205,10 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) int {
 	return end - m.renderIndex
 }
 
-// hasStatusRow tells whether the panel has a row with the git status and the thumbnails
+// hasStatusRow tells whether the panel has a row with the git status and the thumbnails.
+// Inside a repository the row is there before the status arrives, so that the list does not change size.
 func (m *Model) hasStatusRow() bool {
-	return m.GitInfo != "" || m.Thumbnails != ThumbnailsNone
+	return m.GitInfo != "" || m.GitMarkSpace || m.Thumbnails != ThumbnailsNone
 }
 
 // Colors of the thumbnails state, and the room around the git status and the filter

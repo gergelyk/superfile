@@ -49,6 +49,9 @@ func (m *Model) GetFocusedItemPtr() *Element {
 // Note : If this is called on an already selected element
 // it will make its order last. This is expected behaviour
 func (m *Model) SetSelected(location string) {
+	if IsParentLocation(location) {
+		return
+	}
 	m.selectOrderCounter++
 	m.selected[location] = m.selectOrderCounter
 }

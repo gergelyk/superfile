@@ -36,15 +36,15 @@ func SizeProperty(onDisk, withDirs bool) string {
 // Name and the size of the selection are not included, as they make no sense there.
 func Properties() []string {
 	props := []string{
+		keyPermissions,
+		keyAttributes,
 		propActualSize,
 		propActualSizeAll,
 		propDiskSize,
 		propDiskSizeAll,
-		keyFileType,
-		keyPermissions,
-		keyAttributes,
 		keyDataModified,
 		keyDateCreated,
+		keyFileType,
 		keyOwnerGroup,
 	}
 	if common.Config.EnableMD5Checksum {

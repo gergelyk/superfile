@@ -75,7 +75,7 @@ func (m *Model) dirKind(elem Element) common.DirKind {
 
 // gitMarkWidth is the room of the git status mark, which is only there inside of a repository
 func gitMarkWidth(m *Model) int {
-	if m.GitMarks == nil {
+	if !m.GitMarkSpace {
 		return 0
 	}
 	return 2 //nolint:mnd // the status character and a space
@@ -83,7 +83,7 @@ func gitMarkWidth(m *Model) int {
 
 // renderGitMark draws the git status of the item before its name
 func (m *Model) renderGitMark(name string, indexElement int) string {
-	if m.GitMarks == nil {
+	if !m.GitMarkSpace {
 		return ""
 	}
 	style := lipgloss.NewStyle().Background(m.rowBG(indexElement))
@@ -281,13 +281,22 @@ func (m *Model) fitColumns(extra []columnDefinition, fileNameRatio int) ([]colum
 	return columns, true
 }
 
-// visibleSuffixLayout returns the widest suffix and the widest name without suffix
-// among the elements that are currently shown
-func (m *Model) visibleSuffixLayout() (int, int) {
-	extWidth, stemWidth := 0, 0
-	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
-	for i := max(m.renderIndex, 0); i < end; i++ {
-		elem := m.element[i]
+// nameLayout is the widest suffix, the widest name without suffix and the widest icon of all the elements
+type nameLayout struct {
+	valid                     bool
+	location                  string
+	mode                      common.SuffixPlacement
+	extWidth, stemWidth, icon int
+}
+
+// layoutOfNames measures all the elements, not only the visible ones, so that the columns
+// keep their widths while the list is scrolled. The result is kept until the elements change.
+func (m *Model) layoutOfNames() nameLayout {
+	if m.layout.valid && m.layout.mode == common.SuffixMode {
+		return m.layout
+	}
+	l := nameLayout{valid: true, mode: common.SuffixMode, location: m.Location}
+	for _, elem := range m.element {
 		var mode os.FileMode
 		if elem.Info != nil {
 			mode = elem.Info.Mode()
@@ -295,11 +304,21 @@ func (m *Model) visibleSuffixLayout() (int, int) {
 		if elem.Directory && mode&os.ModeSymlink == 0 {
 			mode |= os.ModeDir
 		}
-		extWidth = max(extWidth, common.SuffixWidth(elem.Name, mode))
+		l.extWidth = max(l.extWidth, common.SuffixWidth(elem.Name, mode))
 		stem, _ := common.SplitSuffix(elem.Name, mode)
-		stemWidth = max(stemWidth, ansi.StringWidth(stem))
+		l.stemWidth = max(l.stemWidth, ansi.StringWidth(stem))
+		style := common.GetElementIcon(elem.Name, elem.Directory, false, common.Config.Nerdfont)
+		l.icon = max(l.icon, ansi.StringWidth(style.Icon+"  "))
 	}
-	return common.SuffixColumnWidth(extWidth), stemWidth
+	l.extWidth = common.SuffixColumnWidth(l.extWidth)
+	m.layout = l
+	return l
+}
+
+// visibleSuffixLayout returns the widest suffix and the widest name without suffix
+func (m *Model) visibleSuffixLayout() (int, int) {
+	l := m.layoutOfNames()
+	return l.extWidth, l.stemWidth
 }
 
 // displayColumns returns the columns to draw. With a property column, the name column is only as wide
@@ -332,16 +351,9 @@ func (m *Model) renderSpacer(indexElement int, columnWidth int) string {
 	)
 }
 
-// visibleNameWidth returns the width the name column needs to show the names that are currently visible
+// visibleNameWidth returns the width the name column needs to show the longest name
 func (m *Model) visibleNameWidth() int {
-	extWidth, stemWidth := m.visibleSuffixLayout()
-	iconWidth := 0
-	end := min(m.renderIndex+m.PanelElementHeight(), m.ElemCount())
-	for i := max(m.renderIndex, 0); i < end; i++ {
-		elem := m.element[i]
-		style := common.GetElementIcon(elem.Name, elem.Directory, false, common.Config.Nerdfont)
-		iconWidth = max(iconWidth, ansi.StringWidth(style.Icon+"  "))
-	}
+	l := m.layoutOfNames()
 	prefix := ansi.StringWidth(emptyCursor+" ") + ansi.StringWidth(m.renderSelectBox(false)) + gitMarkWidth(m)
-	return prefix + iconWidth + extWidth + stemWidth + 1
+	return prefix + l.icon + l.extWidth + l.stemWidth + 1
 }

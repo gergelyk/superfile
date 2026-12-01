@@ -106,6 +106,8 @@ type ConfigType struct {
 	DefaultSortType        int    `toml:"default_sort_type"         comment:"\nDefault sort type (0: Name, 1: Size, 2: Date Modified, 3: Suffix, 4: Natural, 5: Date Created, 6: Size (apparent, with dirs), 7: Size (on disk), 8: Size (on disk, with dirs))."`
 	SortOrderReversed      bool   `toml:"sort_order_reversed"       comment:"\nDefault sort order (false: Ascending, true: Descending)."`
 	CaseSensitiveSort      bool   `toml:"case_sensitive_sort"       comment:"\nCase sensitive sort by name (capital \"B\" comes before \"a\" if true)."`
+	RememberCursorPosition bool   `toml:"remember_cursor_position"  comment:"\nWhen entering a directory visited before, put the cursor where it was (true) or on the first item (false). Going to the parent directory always selects the directory left."`
+	ShowParentDirItem      bool   `toml:"show_parent_dir_item"      comment:"\nShow the parent directory (..) as the first item of the file panel (local directories only)."`
 	ShellCloseOnSuccess    bool   `toml:"shell_close_on_success"    comment:"\nWhether to close the shell on successful command execution."`
 	Debug                  bool   `toml:"debug"                     comment:"\nWhether to enable debug mode."`
 	// IgnoreMissingFields controls whether warnings about missing TOML fields are suppressed.

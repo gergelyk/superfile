@@ -37,6 +37,8 @@ type Model struct {
 	SearchOn   bool
 	SearchText string
 	Searching  bool
+	// Hint is shown in the bottom border, before the item count
+	Hint string
 }
 
 // maxPreviewRows limits how many preview lines are shown at once
@@ -63,6 +65,7 @@ func (m *Model) SetPreviews(previews [][]string) {
 func (m *Model) Open(title string, items []string) {
 	m.open = true
 	m.Title = title
+	m.Hint = ""
 	m.Items = items
 	m.Cursor = 0
 	m.Previews = nil
@@ -302,8 +305,7 @@ func (m *Model) Render() string {
 			sb.WriteString(common.ModalStyle.Render(" "+lines[i]) + "\n")
 		}
 	}
-	bottomBorder := common.GenerateFooterBorder(
-		fmt.Sprintf("%d/%d", m.Cursor+1, len(m.Items)), m.Width-common.BorderPadding)
+	bottomBorder := m.footerBorder()
 	return common.SortOptionsModalBorderStyle(m.Height, m.Width, bottomBorder).Render(sb.String())
 }
 
@@ -318,4 +320,19 @@ func (m *Model) renderSearchLine() string {
 		text = common.ModalStyle.Faint(true).Render("Search (/)")
 	}
 	return ansi.Truncate(" "+prompt+text, max(m.Width-common.BorderPadding, 1), "")
+}
+
+// footerBorder is the bottom border with the hint and the item count
+func (m *Model) footerBorder() string {
+	count := fmt.Sprintf("%d/%d", m.Cursor+1, len(m.Items))
+	width := m.Width - common.BorderPadding
+	if m.Hint == "" {
+		return common.GenerateFooterBorder(count, width)
+	}
+	hint := common.Config.BorderMiddleRight + m.Hint + common.Config.BorderMiddleLeft
+	return common.GenerateFooterBorder(
+		count,
+		width-ansi.StringWidth(hint)-3, //nolint:mnd // borders around the hint
+	) +
+		common.Config.BorderBottom + hint
 }

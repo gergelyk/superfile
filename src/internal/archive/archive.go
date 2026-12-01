@@ -489,6 +489,47 @@ func extractInner(arch, inner, dst string) error { //nolint:gocognit // long but
 	return err
 }
 
+var (
+	tempMu  sync.Mutex //nolint:gochecknoglobals // shared app state
+	tempDir string     //nolint:gochecknoglobals // shared app state
+)
+
+// tempRoot returns the private directory, inside the system temp directory, for the extracted files
+func tempRoot() (string, error) {
+	tempMu.Lock()
+	defer tempMu.Unlock()
+	if tempDir == "" {
+		dir, err := os.MkdirTemp("", "spf-archive-")
+		if err != nil {
+			return "", err
+		}
+		tempDir = dir
+	}
+	return tempDir, nil
+}
+
+// Release removes a file made by Materialize when it is no longer needed
+func Release(p string) {
+	tempMu.Lock()
+	root := tempDir
+	tempMu.Unlock()
+	if root == "" || filepath.Dir(filepath.Dir(p)) != root {
+		return
+	}
+	os.RemoveAll(filepath.Dir(p)) //nolint:gosec // reviewed
+}
+
+// CleanUp removes all the files made by Materialize
+func CleanUp() {
+	tempMu.Lock()
+	root := tempDir
+	tempDir = ""
+	tempMu.Unlock()
+	if root != "" {
+		os.RemoveAll(root) //nolint:gosec // reviewed
+	}
+}
+
 // Materialize makes a file available at a real path, extracting it to a
 // temporary location if it is inside an archive.
 func Materialize(p string) (string, error) {
@@ -502,7 +543,11 @@ func Materialize(p string) (string, error) {
 	}
 	key := fmt.Sprintf("%s|%d|%d|%s", arch, st.ModTime().UnixNano(), st.Size(), inner)
 	sum := sha1.Sum([]byte(key)) //nolint:gosec // not security related
-	dir := filepath.Join(os.TempDir(), "spf-archive-"+hex.EncodeToString(sum[:8]))
+	root, err := tempRoot()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, hex.EncodeToString(sum[:8]))
 	target := filepath.Join(dir, path.Base(inner))
 	if _, err = os.Stat(target); err == nil {
 		return target, nil

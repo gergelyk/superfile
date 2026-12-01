@@ -182,3 +182,15 @@ func TestJSONLabels(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, body, "not valid JSON")
 }
+
+func TestMapWithoutGPS(t *testing.T) {
+	url, err := URL(write(t, "a.jpg", "not a real jpeg"), nil)
+	require.NoError(t, err)
+	resp, err := http.Post(strings.Replace(url, "/v/", "/map/", 1)+"?s=g", "text/plain", nil)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+
+	assert.Equal(t, "https://www.google.com/maps?q=50.5,14.25", MapURL("g", 50.5, 14.25))
+	assert.Contains(t, MapURL("m", 50.5, 14.25), "mapy.com/en/zakladni?x=14.25&y=50.5")
+}

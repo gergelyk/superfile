@@ -3,11 +3,13 @@ package filepanel
 import (
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/yorukot/superfile/src/internal/archive"
+	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
@@ -38,13 +40,29 @@ func (m *Model) getDirectoryElements(displayDotFile bool) []Element {
 	})
 	dirEntries, ignored := m.applyGitIgnore(m.applyFilter(dirEntries))
 
-	// No files/directories to process
-	if len(dirEntries) == 0 {
-		return nil
-	}
 	elements := sortFileElement(m.SortKind, m.SortReversed, dirEntries, m.Location)
 	markIgnored(elements, ignored)
-	return elements
+	return m.withParentElement(elements)
+}
+
+// withParentElement prepends the ".." item when enabled. Its location ends with "/..", so
+// destructive operations on it fail instead of touching the parent directory.
+func (m *Model) withParentElement(elements []Element) []Element {
+	if !common.Config.ShowParentDirItem || remote.IsPath(m.Location) || archive.IsLocation(m.Location) ||
+		filepath.Dir(m.Location) == m.Location {
+		return elements
+	}
+	info, err := os.Stat(m.Location + "/" + parentElementName)
+	if err != nil {
+		return elements
+	}
+	parent := Element{
+		Name:      parentElementName,
+		Location:  m.Location + "/" + parentElementName,
+		Directory: true,
+		Info:      info,
+	}
+	return append([]Element{parent}, elements...)
 }
 
 // getDirectoryElementsBySearch returns filtered directory elements based on search string
@@ -111,6 +129,10 @@ func (m *Model) UpdateElementsIfNeeded(force bool, displayDotFile bool) {
 	if force || !m.shouldSkipPanelUpdate(nowTime) {
 		// Load elements for this panel (with/without search filter)
 		m.element = m.getElements(displayDotFile)
+		// While searching, the columns keep the widths of the whole directory
+		if m.SearchBar.Value() == "" || m.layout.location != m.Location {
+			m.layout.valid = false
+		}
 		// Update file panel list
 		m.LastTimeGetElement = nowTime
 

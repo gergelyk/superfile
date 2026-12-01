@@ -207,6 +207,7 @@ func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 				return r.AddLines(common.FilePreviewUnsupportedFormatText).Render(), kittyClear
 			}
 			if itemPath, infoErr = archive.Materialize(itemPath); infoErr == nil {
+				defer archive.Release(itemPath)
 				fileInfo, infoErr = os.Stat(itemPath)
 			}
 		}

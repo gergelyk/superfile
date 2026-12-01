@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -919,12 +920,19 @@ func (m *model) openWithEditor() tea.Cmd {
 // noProperty is the picker item that removes the property column
 const noProperty = "(none)"
 
+// maxPropertyKey is the highest digit that selects a property in the picker
+const maxPropertyKey = 9
+
 // openPropertyPicker asks which property of the items to show in a column of the focused file panel
 func (m *model) openPropertyPicker() {
 	items := append([]string{noProperty}, metadata.Properties()...)
 	m.pickerPurpose = pickProperty
 	m.editorPicker.Open("Show Property", items)
-	m.editorPicker.ZeroBased = true
+	labels := make([]string, len(items))
+	for i := 1; i < len(items) && i <= maxPropertyKey+1; i++ {
+		labels[i] = strconv.Itoa(i - 1)
+	}
+	m.editorPicker.SetColumns(labels, nil)
 	if i := slices.Index(items, m.getFocusedFilePanel().Property); i > 0 {
 		m.editorPicker.Cursor = i
 	}

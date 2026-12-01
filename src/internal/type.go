@@ -56,6 +56,8 @@ const (
 // issues like race conditions and whatnot, which are hidden since we are creating
 // new model in each tea update.
 type model struct {
+	// exifGPS is the location of the image shown in the EXIF dialog
+	exifGPS        exifGPS
 	spinnerTicking bool
 	// dirSizeVersion is the last version of the counted directory sizes that the panels were updated for
 	dirSizeVersion uint64

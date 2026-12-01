@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/yorukot/superfile/src/internal/archive"
+	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
@@ -56,7 +57,7 @@ func (m *Model) UpdateCurrentFilePanelDir(path string) error {
 	// we do a element fetch and validate the cursor and render values. But the filepane could
 	// stay in invalid state till that and operations done before the update may fail
 	curDirectoryRecord, hasRecord := m.DirectoryRecords[m.Location]
-	if hasRecord {
+	if hasRecord && common.Config.RememberCursorPosition {
 		m.cursor = curDirectoryRecord.directoryCursor
 		m.renderIndex = curDirectoryRecord.directoryRender
 	} else {

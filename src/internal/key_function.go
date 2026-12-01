@@ -651,6 +651,13 @@ func (m *model) sortOptionsKey(msg string) {
 
 // Handles key inputs inside the editor picker
 func (m *model) editorPickerKey(msg string) tea.Cmd {
+	if m.exifMapKey(msg) {
+		return nil
+	}
+	return m.listPickerKey(msg)
+}
+
+func (m *model) listPickerKey(msg string) tea.Cmd {
 	if m.pickerPurpose == pickStage && (isSpaceKey(msg) || msg == "a" || msg == "n") {
 		return m.gitStagingKey(msg)
 	}

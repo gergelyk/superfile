@@ -228,6 +228,7 @@ func startServer() error {
 	mux.HandleFunc("/action/", handleAction)
 	mux.HandleFunc("/hex/", handleHex)
 	mux.HandleFunc("/images/", handleImages)
+	mux.HandleFunc("/map/", handleMap)
 	mux.HandleFunc("/goto/", handleGoto)
 	mux.HandleFunc("/thumb/", handleThumb)
 	srv = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderLimit}
@@ -549,6 +550,11 @@ body.has-imgs main{padding-left:156px}
 .center>.mxgraph{margin:auto!important}
 #pdf{display:flex;flex-direction:column;align-items:center;gap:12px;color:#8b949e}
 #pdf .pg{background:#fff;box-shadow:0 1px 4px #0008;overflow:hidden}
+#pdf.map{margin-left:148px}
+#minimap{position:fixed;left:0;top:0;bottom:0;width:136px;overflow-y:auto;background:#0d1117;border-right:1px solid #30363d;padding:8px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
+#minimap .th{background:#fff;overflow:hidden;cursor:pointer;flex:none;position:relative;outline:2px solid transparent}
+#minimap .th.cur{outline-color:#58a6ff}
+#minimap .th i{position:absolute;right:2px;bottom:2px;font:10px sans-serif;color:#fff;background:#000a;padding:0 3px;border-radius:2px}
 .frame{width:100%;height:calc(100vh - 80px);border:0;background:#fff;border-radius:6px}
 .center{display:flex;height:100%;min-height:calc(100vh - 80px)}
 .center>*{margin:auto}
@@ -583,7 +589,7 @@ body.has-imgs main{padding-left:156px}
 
 // editorUI renders the editor picker and the E / F4 handler
 func editorUI(token string, editors []Choice) string {
-	return editorPicker(token, editors) + imagesScript(token) + keysScript(token)
+	return editorPicker(token, editors) + imagesScript(token) + mapsScript(token) + keysScript(token)
 }
 
 func editorPicker(token string, editors []Choice) string {
@@ -642,7 +648,7 @@ func editorPicker(token string, editors []Choice) string {
 
 // keysScript handles the keys that move between files and scroll pages. Up, Down, j and k go to the previous
 // or next file, or image when the image column is shown, Ctrl makes the steps bigger. Home and End go to the
-// first or last one. PageUp and PageDown scroll by a page.
+// first or last one. PageUp and PageDown scroll by a page (half a page in PDFs).
 func keysScript(token string) string {
 	return `<script>
 (() => {
@@ -665,7 +671,7 @@ func keysScript(token string) string {
     else if (e.key === 'End' && !e.ctrlKey) step(1e9);
     else if ((e.key === 'PageUp' || e.key === 'PageDown') && !e.ctrlKey) {
       const w = window.spfScrollTarget();
-      w.scrollBy(0, (e.key === 'PageUp' ? -0.9 : 0.9) * w.innerHeight);
+      w.scrollBy(0, (e.key === 'PageUp' ? -1 : 1) * (document.getElementById('pdf') ? 0.5 : 0.9) * w.innerHeight);
     } else return;
     e.preventDefault();
   });
@@ -817,13 +823,14 @@ const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
 <tr><td>Up / Down / j / k</td><td>previous / next file, or image when the thumbnail column is shown</td></tr>
 <tr><td>Ctrl+Up / Down / j / k</td><td>go 10 files (images) at once</td></tr>
 <tr><td>Home / End</td><td>first / last file (image)</td></tr>
-<tr><td>PageUp / PageDown</td><td>scroll by a page</td></tr>
+<tr><td>PageUp / PageDown</td><td>scroll by a page (half in PDF)</td></tr>
 <tr><td>Shift+arrows / H J K L</td><td>scroll, also a zoomed image</td></tr>
 <tr><td>Tab</td><td>on an image: show or hide the column of image thumbnails; otherwise switch to the other view</td></tr>
 <tr><td>Delete, Shift+Delete</td><td>move to trash, delete permanently (asks in the file manager)</td></tr>
 <tr><td>Space</td><td>select or unselect the file</td></tr>
 <tr><td>e / Ctrl+e</td><td>close and edit in the default editor</td></tr>
 <tr><td>E / F4</td><td>open with an editor</td></tr>
+<tr><td>g / m</td><td>image: show its GPS location in Google Maps / mapy.com</td></tr>
 <tr><td>F5 / F6</td><td>copy / move to the next panel</td></tr>
 <tr><td>Ctrl+N / Shift+N</td><td>copy / move to panel N (0-9)</td></tr>
 <tr><td>Tab / v / F3</td><td>switch rendered and source view</td></tr>
@@ -1188,7 +1195,7 @@ const outlineScript = `<script>
 </script>`
 
 // pdfScript renders the pages of a PDF file with pdf.js. Pages are drawn when they get close to the window.
-// + and - change the zoom, f and r restore it.
+// + and - change the zoom, f and r restore it. A minimap with all pages is shown on the left.
 const pdfScript = `<script type="module">
 const root = document.getElementById('pdf');
 let scale = 1;
@@ -1231,7 +1238,52 @@ try {
       watch.observe(d);
     }
   };
+  const mini = document.createElement('div');
+  mini.id = 'minimap';
+  document.body.append(mini);
+  root.classList.add('map');
+  const tw = 112;
+  const th = tw * first.height / first.width;
+  const thumbs = new IntersectionObserver(entries => entries.forEach(async en => {
+    if (!en.isIntersecting) return;
+    thumbs.unobserve(en.target);
+    const page = await doc.getPage(+en.target.dataset.n);
+    const w = page.getViewport({scale: 1});
+    const vp = page.getViewport({scale: tw / w.width});
+    const c = document.createElement('canvas');
+    c.width = vp.width;
+    c.height = vp.height;
+    await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    en.target.prepend(c);
+  }), {root: mini, rootMargin: '600px 0px'});
+  for (let n = 1; n <= doc.numPages; n++) {
+    const d = document.createElement('div');
+    d.className = 'th';
+    d.dataset.n = n;
+    d.style.width = tw + 'px';
+    d.style.height = th + 'px';
+    d.innerHTML = '<i>' + n + '</i>';
+    d.onclick = () => root.children[n - 1] && root.children[n - 1].scrollIntoView();
+    mini.append(d);
+    thumbs.observe(d);
+  }
+  let curPage = 0;
+  const mark = () => {
+    let n = 1;
+    const mid = innerHeight / 2;
+    for (const pg of root.children) {
+      if (pg.getBoundingClientRect().bottom > mid) { n = +pg.dataset.n; break; }
+    }
+    if (n === curPage) return;
+    curPage = n;
+    mini.querySelector('.cur')?.classList.remove('cur');
+    const t = mini.children[n - 1];
+    t.classList.add('cur');
+    t.scrollIntoView({block: 'nearest'});
+  };
+  addEventListener('scroll', mark, {passive: true});
   build();
+  mark();
   let timer = 0;
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 200); });
   addEventListener('keydown', e => {

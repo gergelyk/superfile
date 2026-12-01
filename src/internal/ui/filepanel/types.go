@@ -2,6 +2,7 @@ package filepanel
 
 import (
 	"os"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
@@ -29,6 +30,9 @@ type Model struct {
 	GitInfo string
 	// GitMarks are the git status marks of the items by name, nil outside of a repository
 	GitMarks map[string]GitMark
+	// GitMarkSpace reserves the room of the marks and of the status row inside a repository, also while
+	// the git status is being read, so that the list does not change when the status arrives
+	GitMarkSpace bool
 	// SpecialDirs tells by name which subdirectories contain .git
 	SpecialDirs map[string]common.DirKind
 	// Filter is a list of glob patterns separated by |, only files matching one of them are shown
@@ -62,6 +66,7 @@ type Model struct {
 	selected           map[string]int
 	selectOrderCounter int
 	element            []Element
+	layout             nameLayout
 	DirectoryRecords   map[string]directoryRecord
 	Rename             textinput.Model
 	Renaming           bool
@@ -115,6 +120,14 @@ type Element struct {
 	Info      os.FileInfo
 	// Ignored is set for the items that git ignores, when the panel shows them dimmed
 	Ignored bool
+}
+
+// parentElementName is the name of the optional first item that leads to the parent directory
+const parentElementName = ".."
+
+// IsParentLocation reports whether the location is the parent directory item (dir/..)
+func IsParentLocation(location string) bool {
+	return strings.HasSuffix(location, "/"+parentElementName)
 }
 
 // Type representing the mode of the panel

@@ -838,6 +838,7 @@ func (m *model) quitSuperfile(cdOnQuit bool) {
 	}
 	m.fileModel.FilePreview.CleanUp()
 	remote.CleanUp()
+	archive.CleanUp()
 	m.closeTerminals()
 
 	m.saveLastPanels()
