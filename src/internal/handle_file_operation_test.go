@@ -340,9 +340,9 @@ func TestPasteItem(t *testing.T) {
 	for _, tt := range testdata {
 		t.Run(tt.name, func(t *testing.T) {
 			m := setupModelAndPerformOperation(t, tt.startDir, tt.selectMode, tt.itemName, tt.selectedItems, tt.isCut)
-			p := NewTestTeaProgWithEventLoop(t, m)
 			// Navigate to target directory
 			navigateToTargetDir(t, m, tt.startDir, tt.targetDir)
+			p := NewTestTeaProgWithEventLoop(t, m)
 
 			// Get original file path for existence check
 			originalPath := getOriginalPath(tt.selectMode, tt.itemName, tt.startDir)
@@ -410,10 +410,9 @@ func TestPasteItem(t *testing.T) {
 
 		selectedItems := []string{multiFile1, multiFile2}
 		m := setupModelAndPerformOperation(t, sourceDir, true, "", selectedItems, false)
-		p := NewTestTeaProgWithEventLoop(t, m)
-
 		// Navigate to destination
 		navigateToTargetDir(t, m, sourceDir, destDir)
+		p := NewTestTeaProgWithEventLoop(t, m)
 
 		// Paste items
 		p.SendKey(common.Hotkeys.PasteItems[0])
@@ -432,10 +431,9 @@ func TestPasteItem(t *testing.T) {
 
 		// Test the logic that prevents cutting a directory into its subdirectory
 		m := setupModelAndPerformOperation(t, sourceDir, false, "testsubdir", nil, true)
-		p := NewTestTeaProgWithEventLoop(t, m)
-
 		// Navigate into the subdirectory and try to paste there (should be prevented)
 		navigateToTargetDir(t, m, sourceDir, testSubDir)
+		p := NewTestTeaProgWithEventLoop(t, m)
 		p.SendKey(common.Hotkeys.PasteItems[0])
 
 		// Directory should still exist in original location after prevention
@@ -448,9 +446,9 @@ func TestPasteItem(t *testing.T) {
 		utils.SetupFiles(t, dupFile)
 
 		m := setupModelAndPerformOperation(t, sourceDir, false, "duplicate.txt", nil, false)
-		p := NewTestTeaProgWithEventLoop(t, m)
 		// Navigate to destination and paste
 		navigateToTargetDir(t, m, sourceDir, destDir)
+		p := NewTestTeaProgWithEventLoop(t, m)
 		p.SendKey(common.Hotkeys.PasteItems[0])
 
 		// Verify first copy
