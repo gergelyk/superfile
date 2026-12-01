@@ -151,20 +151,16 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		m.focusOnSideBar()
 
 	case slices.Contains(common.Hotkeys.FocusOnProcessBar, msg):
-		return m.focusOnProcessBar()
+		return m.focusFooterRegion(processBarFocus)
 
 	case slices.Contains(common.Hotkeys.FocusOnMetaData, msg):
-		return m.focusOnMetadata()
+		return m.focusFooterRegion(metadataFocus)
 
 	case slices.Contains(common.Hotkeys.GitMenu, msg):
 		m.openGitMenu()
 
 	case slices.Contains(common.Hotkeys.FocusOnClipboard, msg):
-		if m.focusPanel == clipboardFocus {
-			m.clipboard.SetCut(false)
-			return nil
-		}
-		return m.focusOnClipboard()
+		return m.focusFooterRegion(clipboardFocus)
 
 	case slices.Contains(common.Hotkeys.AddToClipboard, msg):
 		m.addToClipboard()
@@ -374,13 +370,13 @@ func (m *model) unfocusedFilePanelKey(msg string) tea.Cmd {
 	return cmd
 }
 
-// clipboardKey removes the item under the cursor, or switches the clipboard between copy and cut
+// clipboardKey removes the item under the cursor, or toggles the clipboard between copy and cut with x
 func (m *model) clipboardKey(msg string) {
 	switch {
 	case slices.Contains(common.Hotkeys.RemoveFromClipboard, msg):
 		m.clipboard.RemoveSelected()
 	case msg == "x":
-		m.clipboard.SetCut(true)
+		m.clipboard.SetCut(!m.clipboard.IsCut())
 	}
 }
 

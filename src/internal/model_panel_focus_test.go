@@ -67,7 +67,7 @@ func TestNewPanelClearsNonFilePanelFocus(t *testing.T) {
 	// Same deal for the process bar (only focusable when the footer is on).
 	t.Run("process bar focused / split panel", func(t *testing.T) {
 		m := defaultTestModelWithFooterAndFilePreview(curTestDir)
-		m.focusOnProcessBar()
+		m.focusFooterRegion(processBarFocus)
 		require.Equal(t, processBarFocus, m.focusPanel, "precondition: process bar focused")
 
 		_, err := m.splitPanel()
@@ -97,17 +97,14 @@ func TestMetadataAndProcessBarFocusKeys(t *testing.T) {
 			require.Equal(t, cs.focus, m.focusPanel)
 
 			TeaUpdate(m, utils.TeaRuneKeyMsg(cs.focusKey))
-			assert.Equal(t, cs.focus, m.focusPanel, "pressing the key again must keep the focus")
-			assert.False(t, m.getFocusedFilePanel().IsFocused)
-
-			TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyTab})
-			assert.Equal(t, nonePanelFocus, m.focusPanel, "tab must focus the file panel")
+			assert.Equal(t, nonePanelFocus, m.focusPanel, "pressing the key again must close the pane")
 			assert.True(t, m.getFocusedFilePanel().IsFocused)
+			assert.False(t, m.toggleFooter, "closing must hide the footer")
 		})
 	}
 }
 
-func TestHiddenFooterIsShownWhileFocused(t *testing.T) {
+func TestHiddenFooterIsShownPermanently(t *testing.T) {
 	m := defaultTestModelWithFooterAndFilePreview(t.TempDir())
 	m.toggleFooterController()
 	require.False(t, m.toggleFooter)
@@ -120,6 +117,5 @@ func TestHiddenFooterIsShownWhileFocused(t *testing.T) {
 
 	TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyTab})
 	assert.Equal(t, nonePanelFocus, m.focusPanel)
-	assert.False(t, m.toggleFooter, "footer must hide again")
-	assert.Zero(t, m.footerHeight)
+	assert.True(t, m.toggleFooter, "footer must stay shown")
 }

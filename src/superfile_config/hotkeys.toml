@@ -99,7 +99,7 @@ open_remote = ['S', '']
 refresh = ['r', '']
 toggle_dot_file = ['.', '']
 toggle_suffixes = [',', '']
-toggle_footer = ['F', '']
+toggle_footer = ['', '']
 toggle_terminal = ['`', '']
 
 ###############################################################################

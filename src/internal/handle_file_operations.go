@@ -929,6 +929,7 @@ func (m *model) openPropertyPicker() {
 	m.pickerPurpose = pickProperty
 	m.editorPicker.Open("Show Property", items)
 	labels := make([]string, len(items))
+	labels[0] = "-"
 	for i := 1; i < len(items) && i <= maxPropertyKey+1; i++ {
 		labels[i] = strconv.Itoa(i - 1)
 	}

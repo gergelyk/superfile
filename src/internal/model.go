@@ -818,7 +818,7 @@ func (m *model) mainComponentsRender() string {
 	processBar := m.processBarRender()
 	metaData := m.fileMetaData.Render(m.focusPanel == metadataFocus)
 	clipboardBar := m.clipboard.Render(m.focusPanel == clipboardFocus)
-	footer := lipgloss.JoinHorizontal(0, processBar, metaData, clipboardBar)
+	footer := lipgloss.JoinHorizontal(0, clipboardBar, metaData, processBar)
 	return lipgloss.JoinVertical(0, mainPanel, footer, m.pathBarRender())
 }
 

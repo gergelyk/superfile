@@ -187,6 +187,10 @@ func LoadHotkeysFile(_ bool) {
 		}
 
 		hotkeysList, ok := value.Interface().([]string)
+		if ok && field.Name == "ToggleFooter" {
+			// The footer is opened and closed by the p, m and c keys, so it may have no key
+			continue
+		}
 		if !ok || len(hotkeysList) == 0 || hotkeysList[0] == "" {
 			utils.PrintlnAndExit(
 				LoadHotkeysError(

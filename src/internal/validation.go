@@ -337,32 +337,34 @@ func (m *model) validateFinalRender() error { //nolint:gocognit // long but line
 	}
 
 	if m.toggleFooter {
-		processBarPos := compPosition{
-			stRow:  m.mainPanelHeight + common.BorderPadding,
+		rowStart := m.mainPanelHeight + common.BorderPadding
+		rowEnd := m.fullHeight - utils.PathBarHeight - 1
+		clipboardPos := compPosition{
+			stRow:  rowStart,
 			stCol:  0,
-			endRow: m.fullHeight - utils.PathBarHeight - 1,
-			endCol: m.processBarModel.GetWidth() - 1,
+			endRow: rowEnd,
+			endCol: m.clipboard.GetWidth() - 1,
 		}
-		if err := m.validateComponentPlacement(lines, processBarPos, true); err != nil {
-			return fmt.Errorf("process bar position validation failed: %w", err)
+		if err := m.validateComponentPlacement(lines, clipboardPos, true); err != nil {
+			return fmt.Errorf("clipboard position validation failed: %w", err)
 		}
 		metadataPos := compPosition{
-			stRow:  m.mainPanelHeight + common.BorderPadding,
-			stCol:  m.processBarModel.GetWidth(),
-			endRow: m.fullHeight - utils.PathBarHeight - 1,
-			endCol: m.processBarModel.GetWidth() + m.fileMetaData.GetWidth() - 1,
+			stRow:  rowStart,
+			stCol:  m.clipboard.GetWidth(),
+			endRow: rowEnd,
+			endCol: m.clipboard.GetWidth() + m.fileMetaData.GetWidth() - 1,
 		}
 		if err := m.validateComponentPlacement(lines, metadataPos, true); err != nil {
 			return fmt.Errorf("metadata bar position validation failed: %w", err)
 		}
-		clipboardPos := compPosition{
-			stRow:  m.mainPanelHeight + common.BorderPadding,
-			stCol:  m.processBarModel.GetWidth() + m.fileMetaData.GetWidth(),
-			endRow: m.fullHeight - utils.PathBarHeight - 1,
+		processBarPos := compPosition{
+			stRow:  rowStart,
+			stCol:  m.clipboard.GetWidth() + m.fileMetaData.GetWidth(),
+			endRow: rowEnd,
 			endCol: m.fullWidth - 1,
 		}
-		if err := m.validateComponentPlacement(lines, clipboardPos, true); err != nil {
-			return fmt.Errorf("clipboard position validation failed: %w", err)
+		if err := m.validateComponentPlacement(lines, processBarPos, true); err != nil {
+			return fmt.Errorf("process bar position validation failed: %w", err)
 		}
 	}
 

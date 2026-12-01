@@ -8,9 +8,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
+	"github.com/yorukot/superfile/src/pkg/utils"
 )
 
 // Pin the current directory
@@ -82,27 +84,30 @@ func (m *model) focusOnSideBar() {
 	}
 }
 
-// Focus on processbar
-func (m *model) focusOnProcessBar() tea.Cmd {
-	cmd := m.peekFooter()
-	// Pressing the key again keeps the focus here. Use next_file_panel to go back to the file panel.
-	m.setRegionFocus(processBarFocus)
-	return cmd
+// focusFooterRegion focuses the process bar, metadata or clipboard pane and shows the footer permanently.
+// Pressing the key again closes the pane: the footer is hidden permanently and the file panel is focused.
+func (m *model) focusFooterRegion(region focusPanelType) tea.Cmd {
+	if m.focusPanel == region {
+		m.setRegionFocus(nonePanelFocus)
+		m.footerPeek = false
+		return m.setFooterShown(false)
+	}
+	m.footerPeek = false
+	m.setRegionFocus(region)
+	return m.setFooterShown(true)
 }
 
-// focus on metadata
-func (m *model) focusOnMetadata() tea.Cmd {
-	cmd := m.peekFooter()
-	// Pressing the key again keeps the focus here. Use next_file_panel to go back to the file panel.
-	m.setRegionFocus(metadataFocus)
-	return cmd
-}
-
-// focusOnClipboard focuses the clipboard pane
-func (m *model) focusOnClipboard() tea.Cmd {
-	cmd := m.peekFooter()
-	m.setRegionFocus(clipboardFocus)
-	return cmd
+// setFooterShown shows or hides the footer and saves the setting
+func (m *model) setFooterShown(shown bool) tea.Cmd {
+	if m.toggleFooter == shown {
+		return nil
+	}
+	m.toggleFooter = shown
+	if err := utils.WriteBoolFile(variable.ToggleFooter, shown); err != nil {
+		slog.Error("Error while updating toggleFooter data", "error", err)
+	}
+	m.setHeightValues()
+	return m.updateComponentDimensions()
 }
 
 // peekFooter shows a hidden footer, until the focus leaves it. It does not change the saved setting.
@@ -157,16 +162,16 @@ func (m *model) focusRegionAt(x, y int) {
 }
 
 // focusFooterAt focuses the footer component at screen column x.
-// The footer is laid out as process bar, metadata and clipboard.
+// The footer is laid out as clipboard, metadata and process bar.
 func (m *model) focusFooterAt(x int) {
-	processBarEnd := m.processBarModel.GetWidth()
+	clipboardEnd := m.clipboard.GetWidth()
 	switch {
-	case x < processBarEnd:
-		m.setRegionFocus(processBarFocus)
-	case x < processBarEnd+m.fileMetaData.GetWidth():
+	case x < clipboardEnd:
+		m.setRegionFocus(clipboardFocus)
+	case x < clipboardEnd+m.fileMetaData.GetWidth():
 		m.setRegionFocus(metadataFocus)
 	default:
-		m.setRegionFocus(clipboardFocus)
+		m.setRegionFocus(processBarFocus)
 	}
 }
 
