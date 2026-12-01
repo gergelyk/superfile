@@ -65,10 +65,6 @@ schema = 3
     version = 'v0.4.3'
     hash = 'sha256-y+QDUxGOKhugEMQLRUTZYT2C+wKqYHnMLJ44jbh7+JA='
 
-  [mod.'github.com/charmbracelet/harmonica']
-    version = 'v0.2.0'
-    hash = 'sha256-fi5N0IXhSbbYHdSZFngCfpT4kdiEaKedqj8YpnlvX0o='
-
   [mod.'github.com/charmbracelet/lipgloss']
     version = 'v0.10.0'
     hash = 'sha256-JZD1iVeizYe0mp3qQcJbUZdYN6HP/DNC67ja79DTe6s='
@@ -288,6 +284,10 @@ schema = 3
   [mod.'github.com/xo/terminfo']
     version = 'v0.0.0-20220910002029-abceb7e1c41e'
     hash = 'sha256-GyCDxxMQhXA3Pi/TsWXpA8cX5akEoZV7CFx4RO3rARU='
+
+  [mod.'github.com/yeka/zip']
+    version = 'v0.0.0-20231116150916-03d6312748a9'
+    hash = 'sha256-5mGWD4gURvpy3j9RU5CkPzzj/67pRHJ/mI0A36YOfUU='
 
   [mod.'github.com/yorukot/ansichroma']
     version = 'v0.1.0'
