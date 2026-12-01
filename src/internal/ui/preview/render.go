@@ -194,6 +194,10 @@ func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 		fileInfo, infoErr = remote.Stat(itemPath)
 		// Files are not downloaded just for a preview
 		if infoErr == nil && !fileInfo.IsDir() {
+			if remote.IsWebDAVPath(itemPath) {
+				return m.renderWebDAVPreview(r, itemPath, fileInfo, contentWidth, contentHeight,
+					fullModelWidth-previewWidth, kittyClear)
+			}
 			return r.AddLines(common.FilePreviewRemoteText).Render(), kittyClear
 		}
 	} else if archive.Contains(itemPath) {
@@ -243,8 +247,15 @@ func (m *Model) RenderWithPath( //nolint:gocognit // long but linear
 	}
 
 	if isImageFile(itemPath) {
+		imagePath := thumbs.Lookup(itemPath)
+		if imagePath == itemPath && isJPEGPath(itemPath) {
+			// No .thumbs entry, a thumbnail embedded in the image is cheaper than decoding the whole image
+			if embedded, err := cachedPreviewFile(itemPath, fileInfo, ".thumb.jpg", embeddedThumbnail); err == nil {
+				imagePath = embedded
+			}
+		}
 		return m.renderImagePreview(
-			r, thumbs.Lookup(itemPath), contentWidth, contentHeight,
+			r, imagePath, contentWidth, contentHeight,
 			fullModelWidth-previewWidth, kittyClear)
 	}
 

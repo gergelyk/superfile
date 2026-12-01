@@ -264,6 +264,33 @@ func loadDir(h Host, rel string) cacheEntry {
 	return cacheEntry{entries: entries}
 }
 
+// IsWebDAVPath tells whether the path is on a WebDAV server
+func IsWebDAVPath(p string) bool {
+	h, _, ok := Split(p)
+	return ok && h.IsWebDAV()
+}
+
+// ReadRange reads up to n bytes at the offset off of a file on a WebDAV server, with a partial request
+func ReadRange(p string, off, n int64) ([]byte, error) {
+	h, rel, err := resolve(p)
+	if err != nil {
+		return nil, err
+	}
+	c, err := client(h)
+	if err != nil {
+		return nil, err
+	}
+	b, ok := c.(*davBackend)
+	if !ok {
+		return nil, errors.New("partial reads need a WebDAV server")
+	}
+	data, err := b.ReadRange(rel, off, n)
+	if err != nil {
+		return nil, wrapErr(h, err)
+	}
+	return data, nil
+}
+
 // Stat returns info about the remote path, following symlinks
 func Stat(p string) (os.FileInfo, error) {
 	return stat(p, false)

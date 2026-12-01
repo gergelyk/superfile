@@ -7,17 +7,11 @@ import (
 	"github.com/yorukot/superfile/src/internal/common"
 )
 
-func getPromptAction(shellMode bool, value string, cwdLocation string) (common.ModelAction, error) {
+func getPromptAction(value string, cwdLocation string) (common.ModelAction, error) {
 	noAction := common.NoAction{}
 	if value == "" {
 		return noAction, nil
 	}
-	if shellMode {
-		return common.ShellCommandAction{
-			Command: value,
-		}, nil
-	}
-
 	promptArgs, err := tokenizePromptCommand(value, cwdLocation)
 	if err != nil {
 		return noAction, invalidCmdError{

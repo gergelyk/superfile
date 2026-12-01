@@ -87,7 +87,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		resizeCmd = m.handleWindowResize(msg)
 	case tea.MouseMsg:
-		m.handleMouseMsg(msg)
+		if !m.terminalOpen {
+			m.handleMouseMsg(msg)
+		}
+	case tea.PasteMsg, terminalUpdateMsg, terminalCwdMsg, terminalPollMsg:
+		updateCmd = m.handleTerminalMsg(msg)
 	case tea.KeyPressMsg:
 		inputCmd = m.handleKeyInput(msg)
 
@@ -346,6 +350,7 @@ func (m *model) setFooterComponentSize() {
 	height = m.footerHeight + common.BorderPadding
 	width = m.fullWidth / utils.CntFooterPanels
 	clipBoardwidth = width + m.fullWidth%utils.CntFooterPanels
+	m.resizeTerminals()
 	m.fileMetaData.SetDimensions(width, height)
 	m.processBarModel.SetDimensions(width, height)
 	m.clipboard.SetDimensions(clipBoardwidth, height)
@@ -372,6 +377,9 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen //
 	if m.firstUse {
 		m.firstUse = false
 		return nil
+	}
+	if m.terminalOpen && m.focusedTerminal() != nil {
+		return m.terminalKey(msg)
 	}
 	// Two quick Esc presses arrive as one "alt+esc" event, which skips the
 	// terminal's escape timeout. Treat it as a plain Esc.
@@ -531,9 +539,6 @@ func (m *model) logAndExecuteAction(action common.ModelAction) (string, tea.Cmd,
 	switch action := action.(type) {
 	case common.NoAction:
 		return "", nil, nil
-	case common.ShellCommandAction:
-		// Shell commands are handled separately and don't return here
-		return "", m.applyShellCommandAction(action.Command), nil
 	case common.SplitPanelAction:
 		cmd, err := m.splitPanel()
 		return "Panel successfully split", cmd, err
@@ -551,51 +556,6 @@ func (m *model) logAndExecuteAction(action common.ModelAction) (string, tea.Cmd,
 func (m *model) applyZoxideModalAction(action common.ModelAction) tea.Cmd {
 	_, cmd, _ := m.logAndExecuteAction(action)
 	return cmd
-}
-
-// TODO : Move them around to appropriate places
-func (m *model) applyShellCommandAction(shellCommand string) tea.Cmd {
-	focusPanelDir := m.getFocusedFilePanel().Location
-
-	if remote.IsPath(focusPanelDir) {
-		// Runs on the server, without blocking the UI
-		reqID := m.nextIoReqCnt()
-		return func() tea.Msg {
-			retCode, output, err := remote.Exec(focusPanelDir, shellCommand, common.DefaultCommandTimeout)
-			return shellResultMsg{BaseMessage: BaseMessage{reqID: reqID}, retCode: retCode, output: output, err: err}
-		}
-	}
-
-	retCode, output, err := utils.ExecuteCommandInShell(common.DefaultCommandTimeout, focusPanelDir, shellCommand)
-
-	m.promptModal.HandleShellCommandResults(retCode, output)
-
-	if err != nil {
-		slog.Error("Command execution failed", "retCode", retCode,
-			"error", err, "output", output)
-	}
-	return nil
-}
-
-// shellResultMsg carries the results of a shell command that was run on a remote host
-type shellResultMsg struct {
-	BaseMessage
-
-	retCode int
-	output  string
-	err     error
-}
-
-func (msg shellResultMsg) ApplyToModel(m *model) tea.Cmd {
-	// The command may have changed files
-	remote.Invalidate()
-	if msg.err != nil {
-		slog.Error("Remote command execution failed", "error", msg.err)
-		m.promptModal.HandleSPFActionResults(false, msg.err.Error())
-		return nil
-	}
-	m.promptModal.HandleShellCommandResults(msg.retCode, msg.output)
-	return nil
 }
 
 // Create a new file panel and move focus onto it. All panel-creation goes
@@ -709,6 +669,7 @@ func (m *model) View() tea.View {
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "superfile"
+	v.Cursor = m.terminalCursor()
 	return v
 }
 
@@ -850,6 +811,9 @@ func (m *model) mainComponentsRender() string {
 	if !m.toggleFooter {
 		return lipgloss.JoinVertical(0, mainPanel, m.pathBarRender())
 	}
+	if m.terminalOpen && m.focusedTerminal() != nil {
+		return lipgloss.JoinVertical(0, mainPanel, m.terminalRender())
+	}
 
 	processBar := m.processBarRender()
 	metaData := m.fileMetaData.Render(m.focusPanel == metadataFocus)
@@ -874,6 +838,7 @@ func (m *model) quitSuperfile(cdOnQuit bool) {
 	}
 	m.fileModel.FilePreview.CleanUp()
 	remote.CleanUp()
+	m.closeTerminals()
 
 	m.saveLastPanels()
 

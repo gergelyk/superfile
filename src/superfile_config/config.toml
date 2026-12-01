@@ -33,6 +33,14 @@ diff_tool_terminal = false
 #-- Auto check for update
 auto_check_update = true
 
+#-- Built-in terminal
+# Shell (with arguments) run in the built-in terminal, which is toggled with the
+# toggle_terminal hotkey. Empty means the SHELL environment variable, or sh.
+terminal_shell = ""
+# How often (in seconds) the directory of the shell is checked, to make the file
+# panel follow it. 0 turns the periodic check off, it is still checked after Enter.
+terminal_cwd_poll_seconds = 1
+
 #-- cd on quit
 # Should we cd the shell to the last directory open in superfile when the
 # program exits? 
@@ -65,7 +73,7 @@ file_size_use_si = false
 #-- Default File Sort Type
 # (0: Name, 1: Size, 2: Date Modified, 3: Suffix, 4: Natural, 5: Date Created, 6: Size (apparent, with dirs), 7: Size (on disk), 8: Size (on disk, with dirs)).
 # Natural sort treats numeric sequences as numbers (e.g., file2 before file10).
-default_sort_type = 0
+default_sort_type = 4
 
 #-- Sort Order Reversing
 # true: Descending.

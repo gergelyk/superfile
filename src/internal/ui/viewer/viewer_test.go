@@ -36,7 +36,7 @@ func TestRenderPage(t *testing.T) {
 		{"html", "a.html", "<p>hi</p>", `<iframe sandbox`, false},
 		{"json", "a.json", `{"a":1}`, "    ", false},
 		{"editors", "a.txt", "x", "/edit/t", false},
-		{"pdf", "a.pdf", "%PDF-1.4\x00", `<iframe id="pdf" class="frame" src="/raw/t"`, false},
+		{"pdf", "a.pdf", "%PDF-1.4\x00", `<div id="pdf" data-src="/raw/t"`, false},
 		{"binary", "a.bin", "a\x00b", `<span class="off">00000000</span>`, false},
 	}
 	for _, tt := range tests {

@@ -11,6 +11,7 @@ import (
 func (m *Model) Open() tea.Cmd {
 	m.open = true
 	m.justOpened = true
+	m.loaded = false
 	m.textInput.SetValue("")
 	_ = m.textInput.Focus()
 

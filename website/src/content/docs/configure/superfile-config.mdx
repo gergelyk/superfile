@@ -58,6 +58,14 @@ editors = ['code', 'kate']
 
 `false` => No checks performed.
 
+- ###### terminal_shell
+
+Shell (with arguments, for example `bash --login`) that runs in the built-in terminal. The terminal opens over the footer with the `toggle_terminal` hotkey (`` ` ``) and the shell keeps running while it is hidden. When empty, the `SHELL` environment variable is used, or `sh`.
+
+- ###### terminal_cwd_poll_seconds
+
+How often, in seconds, the directory of the shell in the built-in terminal is checked while the terminal is open. The file panel follows the shell when it changes directory. The directory is also checked after every `Enter`. `0` turns the periodic check off. Every file panel has its own terminal, which is closed together with the panel. When the terminal is opened, its shell changes to the directory of the panel.
+
 - ###### cd_on_quit
 
 `true` => When you exit superfile, changes the terminal path to the last file panel you used.
@@ -172,7 +180,7 @@ File panel sorting type. Directories will always be displayed at the top.
 
 `3` => Suffix
 
-`4` => Natural
+`4` => Natural (default)
 
 `5` => Date Created
 

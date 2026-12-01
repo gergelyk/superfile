@@ -93,6 +93,8 @@ type ConfigType struct {
 	OpenWith         map[string]string         `toml:"open_with" comment:"\nCustom open commands by file extension."`
 
 	AutoCheckUpdate        bool   `toml:"auto_check_update"         comment:"\nAuto check for update"`
+	TerminalShell          string `toml:"terminal_shell"            comment:"\nShell (with arguments) run in the built-in terminal. Empty means the SHELL environment variable, or sh."`
+	TerminalCwdPollSeconds int    `toml:"terminal_cwd_poll_seconds" comment:"\nHow often (in seconds) the directory of the shell in the built-in terminal is checked, to follow it in the file panel. 0 turns the periodic check off, the directory is still checked after Enter."`
 	CdOnQuit               bool   `toml:"cd_on_quit"                comment:"\nCd on quit (For more details, please check out https://superfile.dev/configure/superfile-config/#cd_on_quit)"`
 	DefaultOpenFilePreview bool   `toml:"default_open_file_preview" comment:"\nWhether to open file preview automatically every time superfile is opened."`
 	ShowImagePreview       bool   `toml:"show_image_preview"        comment:"\nWhether to show image preview."`
@@ -203,6 +205,8 @@ type HotkeysType struct {
 	GenerateProducts               []string `toml:"generate_products"`
 	GenerateThumbnails             []string `toml:"generate_thumbnails"`
 	OpenDocker                     []string `toml:"open_docker"`
+	RestoreTrash                   []string `toml:"restore_trash"`
+	ShowExif                       []string `toml:"show_exif"`
 	DiffFiles                      []string `toml:"diff_files"`
 	DiffFilesTerminal              []string `toml:"diff_files_terminal"`
 	FilterPanel                    []string `toml:"filter_panel"`
@@ -216,7 +220,6 @@ type HotkeysType struct {
 	ToggleSuffixes  []string `toml:"toggle_suffixes"`
 	OpenHelpMenu    []string `toml:"open_help_menu"`
 	OpenKeyboardMap []string `toml:"open_keyboard_map"`
-	OpenCommandLine []string `toml:"open_command_line"`
 	OpenSPFPrompt   []string `toml:"open_spf_prompt"`
 	OpenZoxide      []string `toml:"open_zoxide"`
 	OpenRemote      []string `toml:"open_remote"`
@@ -224,7 +227,8 @@ type HotkeysType struct {
 
 	CopyPath []string `toml:"copy_path"`
 
-	ToggleFooter []string `toml:"toggle_footer"`
+	ToggleFooter   []string `toml:"toggle_footer"`
+	ToggleTerminal []string `toml:"toggle_terminal"`
 
 	ConfirmTyping []string `toml:"confirm_typing" comment:"=================================================================================================\nTyping hotkeys (can conflict with all hotkeys)"`
 	CancelTyping  []string `toml:"cancel_typing"`

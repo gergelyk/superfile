@@ -24,7 +24,6 @@ These are the default hotkeys and you can [change](/configure/custom-hotkeys) th
 | Cancel typing                                 | `esc`                 | `cancel_typing`     |
 | Open help menu (hotkey list)                  | `?`                   | `open_help_menu`    |
 | Show hotkeys on a keyboard (in a browser)     | `f1`                  | `open_keyboard_map` |
-| Open prompt in shell mode                     | `:`                   | `open_command_line` |
 | Open prompt in spf mode                       | `>`                   | `open_spf_prompt`   |
 | Open zoxide navigation modal                  | `z`                   | `open_zoxide`       |
 | Refresh file panels (local and remote)        | `r`                   | `refresh`           |
@@ -50,6 +49,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Open sort options menu                         | `s`                                | `open_sort_options_menu`     |
 | Toggle reverse sort                            | `t`                                | `toggle_reverse_sort`        |
 | Toggle footer                                  | `F` (shift+f)                      | `toggle_footer`              |
+| Toggle the built-in terminal                   | `` ` ``                          | `toggle_terminal`            |
 | Focus on the next file panel                   | `tab`, `shift+right`, `L`(shift+l) | `next_file_panel`            |
 | Focus on the previous file panel               | `shift+left`, `H`(shift+h)         | `previous_file_panel`        |
 | Go to panel N (1-9, `0` is the tenth)          | `1`-`9`, `0`                       | fixed                       |
@@ -71,7 +71,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Page up                                                         | `pgup`                      | `page_up`                                                        |
 | Page down                                                       | `pgdown`                    | `page_down`                                                      |
 | Return to parent folder                                         | `h`, `left`, `backspace`    | `parent_directory`                                               |
-| Go to the home folder, then the root                            | `` ` ``                     | `home_directory`                                                 |
+| Go to the home folder, then the root                            | `;`                         | `home_directory`                                                 |
 | Select all items in focused file panel                          | `A` (shift+a)               | `file_panel_select_all_items`                                    |
 | Toggle selection of item under cursor                           | `space`                     | `file_panel_toggle_select_item`                                  |
 | Toggle selection of item under cursor and move to the next item | `insert`                    | `file_panel_toggle_select_item_next`                             |
@@ -117,4 +117,6 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Switch the items ignored by git (`.gitignore`) in the focused panel between visible, dimmed and hidden. The panel footer shows `D` when dotfiles are hidden and `G` when ignored items are hidden (`g` when dimmed) | `ctrl+o` | `toggle_git_ignored` (normal mode) |
 | Verify the .asc signature or the .md5 checksums under the cursor | `G` | `verify_file` (normal mode) |
 | Browse the files of a running Docker container, in a new panel that can be bookmarked | `d` | `open_docker` (normal mode) |
+| Restore files from the trash with `gio` (lists original paths, newest deleted first) | `T` | `restore_trash` (normal mode) |
+| Show the EXIF data of the JPEG image under the cursor (`alt+x` in vim mode, where `x` cuts) | `x` | `show_exif` (normal mode) |
 | Open current directory with default editor | `alt+e` | `open_current_directory_with_editor` (normal mode) |

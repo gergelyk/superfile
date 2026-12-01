@@ -196,6 +196,9 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.ToggleFooter, msg):
 		return m.toggleFooterController()
 
+	case slices.Contains(common.Hotkeys.ToggleTerminal, msg):
+		return m.toggleTerminal()
+
 	case slices.Contains(common.Hotkeys.BackupItem, msg):
 		return m.backupOrRestore()
 	case slices.Contains(common.Hotkeys.ExtractFile, msg):
@@ -204,10 +207,9 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.CompressFile, msg):
 		return m.getCompressSelectedFilesCmd()
 
-	case slices.Contains(common.Hotkeys.OpenCommandLine, msg):
-		m.promptModal.Open(true)
 	case slices.Contains(common.Hotkeys.OpenSPFPrompt, msg):
-		m.promptModal.Open(false)
+		m.promptModal.Open()
+		m.firstTextInput = true
 	case slices.Contains(common.Hotkeys.Refresh, msg):
 		remote.Invalidate()
 		m.fileModel.UpdateFilePanelsIfNeeded(true)
@@ -245,6 +247,12 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 
 	case slices.Contains(common.Hotkeys.OpenDocker, msg):
 		m.openDockerPicker()
+
+	case slices.Contains(common.Hotkeys.RestoreTrash, msg):
+		m.openTrashPicker()
+
+	case slices.Contains(common.Hotkeys.ShowExif, msg):
+		m.showExif()
 
 	case slices.Contains(common.Hotkeys.DiffFiles, msg):
 		return m.diffSelected()
@@ -634,6 +642,10 @@ func (m *model) sortOptionsKey(msg string) {
 		m.sortModal.ListUp()
 	case slices.Contains(common.Hotkeys.ListDown, msg):
 		m.sortModal.ListDown()
+	default:
+		if n, err := strconv.Atoi(msg); err == nil && m.sortModal.SelectNumber(n) {
+			m.confirmSortOptions()
+		}
 	}
 }
 
@@ -655,7 +667,8 @@ func (m *model) editorPickerKey(msg string) tea.Cmd {
 		)
 	case slices.Contains(common.Hotkeys.QuitKeys(), msg), slices.Contains(common.Hotkeys.OpenWithEditor, msg),
 		slices.Contains(common.Hotkeys.ChooseColumnProperty, msg), slices.Contains(common.Hotkeys.GenerateProducts, msg),
-		slices.Contains(common.Hotkeys.OpenDocker, msg):
+		slices.Contains(common.Hotkeys.OpenDocker, msg), slices.Contains(common.Hotkeys.RestoreTrash, msg),
+		slices.Contains(common.Hotkeys.ShowExif, msg):
 		m.editorPicker.Close()
 	case slices.Contains(common.Hotkeys.Confirm, msg), isSpaceKey(msg):
 		return m.confirmEditorPicker()

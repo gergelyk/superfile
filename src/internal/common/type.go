@@ -13,14 +13,6 @@ func (n NoAction) String() string {
 	return "NoAction"
 }
 
-type ShellCommandAction struct {
-	Command string
-}
-
-func (s ShellCommandAction) String() string {
-	return "ShellCommandAction for command " + s.Command
-}
-
 // We could later move 'model' type to commons and have
 // these actions implement an execute(model) interface
 type SplitPanelAction struct{}

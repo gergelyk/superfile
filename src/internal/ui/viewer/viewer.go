@@ -227,6 +227,9 @@ func startServer() error {
 	mux.HandleFunc("/select/", handleSelect)
 	mux.HandleFunc("/action/", handleAction)
 	mux.HandleFunc("/hex/", handleHex)
+	mux.HandleFunc("/images/", handleImages)
+	mux.HandleFunc("/goto/", handleGoto)
+	mux.HandleFunc("/thumb/", handleThumb)
 	srv = &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderLimit}
 	baseURL = "http://" + ln.Addr().String()
 	go func() {
@@ -387,10 +390,7 @@ func renderBody(path, rawURL string) (string, error) {
 	}
 
 	if k == kindPDF {
-		// The browser's built-in PDF viewer does the rendering
-		return `<iframe id="pdf" class="frame" src="` + html.EscapeString(rawURL) + `"></iframe>` +
-			`<script>(() => { const f = document.getElementById('pdf'); const focus = () => { f.focus(); try { f.contentWindow.focus(); } catch (e) {} };` +
-			` f.addEventListener('load', focus); addEventListener('load', focus); focus(); })();</script>`, nil
+		return `<div id="pdf" data-src="` + html.EscapeString(rawURL) + `">Loading...</div>` + pdfScript, nil
 	}
 
 	f, err := os.Open(path)
@@ -446,7 +446,7 @@ func renderBody(path, rawURL string) (string, error) {
 	case kindJSON:
 		raw := highlight(name, string(data))
 		var pretty bytes.Buffer
-		if err := json.Indent(&pretty, data, "", "    "); err != nil {
+		if err := json.Indent(&pretty, data, "", "  "); err != nil {
 			return viewLabel("original (not valid JSON, cannot be re-formatted)") + raw, nil
 		}
 		return toggled(
@@ -529,6 +529,16 @@ main{padding:16px;flex:1;display:flex;flex-direction:column}
 main>div{flex:1}
 .code pre{margin:0;padding:12px;border-radius:6px;overflow:auto;font-size:13px;line-height:1.45}
 body.has-map main{padding-right:130px}
+body.has-imgs main{padding-left:156px}
+#imgs{position:fixed;left:0;top:34px;bottom:0;width:140px;overflow-y:auto;background:#0d1117;border-right:1px solid #30363d;padding:6px;box-sizing:border-box;z-index:5}
+#imgs .th{margin-bottom:6px;padding:3px;border-radius:4px;cursor:pointer;border:2px solid transparent}
+#imgs .th.cur{border-color:#58a6ff;background:#1f6feb44}
+#imgs .th.sel{background:#23863655;border-color:#2ea043}
+#imgs .th.sel.cur{border-color:#58a6ff}
+#imgs .th.sel span{color:#7ee787}
+#imgs .th img{display:block;width:100%;height:80px;object-fit:contain;background:#161b22}
+#imgs .th span{display:block;font-size:11px;color:#8b949e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#imgs .none{color:#8b949e;font-size:12px}
 #minimap{position:fixed;right:0;bottom:0;width:110px;overflow:hidden;background:#0d1117;border-left:1px solid #30363d;cursor:pointer}
 .mm-inner{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.55}
 .mm-inner .code pre{overflow:hidden;padding:0}
@@ -537,6 +547,8 @@ body.has-map main{padding-right:130px}
 .mermaid,#out{background:#fff;color:#000;padding:16px;border-radius:6px;overflow:auto}
 .mxgraph{background:#fff;border-radius:6px;width:100%}
 .center>.mxgraph{margin:auto!important}
+#pdf{display:flex;flex-direction:column;align-items:center;gap:12px;color:#8b949e}
+#pdf .pg{background:#fff;box-shadow:0 1px 4px #0008;overflow:hidden}
 .frame{width:100%;height:calc(100vh - 80px);border:0;background:#fff;border-radius:6px}
 .center{display:flex;height:100%;min-height:calc(100vh - 80px)}
 .center>*{margin:auto}
@@ -571,6 +583,10 @@ body.has-map main{padding-right:130px}
 
 // editorUI renders the editor picker and the E / F4 handler
 func editorUI(token string, editors []Choice) string {
+	return editorPicker(token, editors) + imagesScript(token) + keysScript(token)
+}
+
+func editorPicker(token string, editors []Choice) string {
 	if len(editors) == 0 {
 		return defaultEditScript(token)
 	}
@@ -624,6 +640,39 @@ func editorUI(token string, editors []Choice) string {
 </script>` + defaultEditScript(token)
 }
 
+// keysScript handles the keys that move between files and scroll pages. Up, Down, j and k go to the previous
+// or next file, or image when the image column is shown, Ctrl makes the steps bigger. Home and End go to the
+// first or last one. PageUp and PageDown scroll by a page.
+func keysScript(token string) string {
+	return `<script>
+(() => {
+  const BIG = 10;
+  window.spfScrollTarget = () => {
+    const f = [...document.querySelectorAll('iframe.frame')].find(x => x.offsetParent !== null);
+    return f && f.contentWindow ? f.contentWindow : window;
+  };
+  const step = d => {
+    if (window.spfImageStep && window.spfImageStep(d)) return;
+    fetch('/nav/` + token + `?d=' + d, {method: 'POST'}).then(r => r.ok ? r.text() : null).then(u => { if (u) location.replace(u); });
+  };
+  addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement || e.metaKey || e.altKey || e.shiftKey) return;
+    const o = document.getElementById('outline');
+    if (o && !o.hidden) return;
+    const dir = {ArrowUp: -1, k: -1, ArrowDown: 1, j: 1}[e.key];
+    if (dir !== undefined) step(dir * (e.ctrlKey ? BIG : 1));
+    else if (e.key === 'Home' && !e.ctrlKey) step(-1e9);
+    else if (e.key === 'End' && !e.ctrlKey) step(1e9);
+    else if ((e.key === 'PageUp' || e.key === 'PageDown') && !e.ctrlKey) {
+      const w = window.spfScrollTarget();
+      w.scrollBy(0, (e.key === 'PageUp' ? -0.9 : 0.9) * w.innerHeight);
+    } else return;
+    e.preventDefault();
+  });
+})();
+</script>`
+}
+
 // defaultEditScript opens the file with the default editor of the app on e, and closes the window
 func defaultEditScript(token string) string {
 	return `<script>
@@ -660,14 +709,23 @@ const sync = toggle => fetch('/select/` + token + `?toggle=' + toggle, {method: 
   badge.textContent = t === '1' ? 'selected' : 'not selected';
   badge.style.background = t === '1' ? '#238636' : '#21262d';
   badge.style.color = t === '1' ? '#fff' : '#8b949e';
+  dispatchEvent(new Event('spf-selection'));
 });
 sync(0);
 addEventListener('focus', () => sync(0));
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  e.preventDefault();
+  sync(1);
+});
 const act = a => fetch('/action/` + token + `?a=' + a, {method: 'POST'}).then(r => { if (r.ok) window.close(); });
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.metaKey || e.altKey) return;
   const m = /^Digit(\d)$/.exec(e.code);
-  if (e.key === 'F5' || e.key === 'F6') {
+  if (e.key === 'Delete' && !e.ctrlKey) {
+    e.preventDefault();
+    act(e.shiftKey ? 'delete-permanent' : 'delete');
+  } else if (e.key === 'F5' || e.key === 'F6') {
     e.preventDefault();
     act((e.key === 'F5' ? 'copy' : 'move') + '-next');
   } else if (m && e.shiftKey && !e.ctrlKey) {
@@ -696,14 +754,6 @@ const transferDialog = n => {
   };
   addEventListener('keydown', onKey, true);
 };
-const onKey = e => {
-  if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  const d = {ArrowUp: -1, ArrowDown: 1}[e.key];
-  if (d === undefined && e.key !== ' ') return;
-  e.preventDefault();
-  if (d === undefined) { sync(1); return; }
-  fetch('/nav/` + token + `?d=' + d, {method: 'POST'}).then(r => r.ok ? r.text() : null).then(u => { if (u) location.replace(u); });
-});
 </script>`
 }
 
@@ -764,7 +814,13 @@ const minimapScript = `<script>
 </script>`
 
 const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
-<tr><td>Up / Down</td><td>previous / next file</td></tr>
+<tr><td>Up / Down / j / k</td><td>previous / next file, or image when the thumbnail column is shown</td></tr>
+<tr><td>Ctrl+Up / Down / j / k</td><td>go 10 files (images) at once</td></tr>
+<tr><td>Home / End</td><td>first / last file (image)</td></tr>
+<tr><td>PageUp / PageDown</td><td>scroll by a page</td></tr>
+<tr><td>Shift+arrows / H J K L</td><td>scroll, also a zoomed image</td></tr>
+<tr><td>Tab</td><td>on an image: show or hide the column of image thumbnails; otherwise switch to the other view</td></tr>
+<tr><td>Delete, Shift+Delete</td><td>move to trash, delete permanently (asks in the file manager)</td></tr>
 <tr><td>Space</td><td>select or unselect the file</td></tr>
 <tr><td>e / Ctrl+e</td><td>close and edit in the default editor</td></tr>
 <tr><td>E / F4</td><td>open with an editor</td></tr>
@@ -775,7 +831,6 @@ const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
 <tr><td>m</td><td>Markdown: monospaced or regular font</td></tr>
 <tr><td>/</td><td>search</td></tr>
 <tr><td>+ / - / f / r</td><td>zoom in / out / fit / reset</td></tr>
-<tr><td>h j k l</td><td>scroll</td></tr>
 <tr><td>?</td><td>show or hide this help</td></tr>
 <tr><td>q / Esc</td><td>close the window</td></tr>
 </table></div></div>
@@ -849,8 +904,8 @@ const closeScript = `<div id="search" hidden><input placeholder="Search (Enter: 
   };
   const SCROLL = 80;
   const scrollKeys = {
-    ArrowUp: [0, -1], k: [0, -1], ArrowDown: [0, 1], j: [0, 1],
-    ArrowLeft: [-1, 0], h: [-1, 0], ArrowRight: [1, 0], l: [1, 0],
+    ArrowUp: [0, -1], K: [0, -1], ArrowDown: [0, 1], J: [0, 1],
+    ArrowLeft: [-1, 0], H: [-1, 0], ArrowRight: [1, 0], L: [1, 0],
   };
   const zoomContent = fit => {
     const el = visual();
@@ -882,10 +937,10 @@ const closeScript = `<div id="search" hidden><input placeholder="Search (Enter: 
     }
     if (e.key === '+' || e.key === '=') { zoomBy(1.25); return; }
     if (e.key === '-' || e.key === '_') { zoomBy(0.8); return; }
-    if (scrollKeys[e.key]) {
+    if (e.shiftKey && scrollKeys[e.key]) {
       e.preventDefault();
       const [dx, dy] = scrollKeys[e.key];
-      scrollBy(dx * SCROLL, dy * SCROLL);
+      (window.spfScrollTarget ? window.spfScrollTarget() : window).scrollBy(dx * SCROLL, dy * SCROLL);
       return;
     }
     if (e.key === 'f' || e.key === 'r') { zoomContent(e.key === 'f'); return; }
@@ -898,8 +953,9 @@ const toggleScript = `<script>
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
   if (e.key !== 'Tab' && e.key !== 'v' && e.key !== 'F3') return;
-  e.preventDefault();
   const r = document.getElementById('rendered'), s = document.getElementById('source');
+  if (!r || !s) return;
+  e.preventDefault();
   r.hidden = !r.hidden;
   s.hidden = !s.hidden;
   dispatchEvent(new Event('viewchange'));
@@ -922,18 +978,19 @@ const render = async () => {
     frame.onload = () => {
       frame.contentWindow.scrollTo(0, y);
       frame.contentWindow.addEventListener('keydown', onKey);
+      // Keys typed while the frame has the focus are handled by the page too
+      frame.contentWindow.addEventListener('keydown', ev => {
+        const c = new KeyboardEvent('keydown', {key: ev.key, code: ev.code, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, altKey: ev.altKey, metaKey: ev.metaKey, cancelable: true});
+        dispatchEvent(c);
+        if (c.defaultPrevented) ev.preventDefault();
+      });
     };
   } catch (e) {
     frame.srcdoc = '<pre>Cannot render Markdown: ' + String(e).replace(/</g, '&lt;') + '</pre>';
   }
 };
 const onKey = e => {
-  if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'j' || e.key === 'k') {
-    e.preventDefault();
-    if (frame.contentWindow) frame.contentWindow.scrollBy(0, e.key === 'j' ? 60 : -60);
-    return;
-  }
+  if (!e.isTrusted || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key !== 'n' && e.key !== 'm') return;
   e.preventDefault();
   if (e.key === 'n') breaks = !breaks; else mono = !mono;
@@ -1128,4 +1185,67 @@ const outlineScript = `<script>
   });
   select(0);
 })();
+</script>`
+
+// pdfScript renders the pages of a PDF file with pdf.js. Pages are drawn when they get close to the window.
+// + and - change the zoom, f and r restore it.
+const pdfScript = `<script type="module">
+const root = document.getElementById('pdf');
+let scale = 1;
+let gen = 0;
+try {
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/';
+  const lib = await import(base + 'pdf.min.mjs');
+  // A worker has to come from the same origin, so it is loaded as a blob
+  const code = await (await fetch(base + 'pdf.worker.min.mjs')).text();
+  lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
+  const doc = await lib.getDocument(root.dataset.src).promise;
+  const first = (await doc.getPage(1)).getViewport({scale: 1});
+  const build = () => {
+    const id = ++gen;
+    root.replaceChildren();
+    const width = root.clientWidth * scale;
+    const dpr = window.devicePixelRatio || 1;
+    const watch = new IntersectionObserver(entries => entries.forEach(async en => {
+      if (!en.isIntersecting) return;
+      watch.unobserve(en.target);
+      const page = await doc.getPage(+en.target.dataset.n);
+      if (id !== gen) return;
+      const w = page.getViewport({scale: 1});
+      const vp = page.getViewport({scale: width / w.width * dpr});
+      const c = document.createElement('canvas');
+      c.width = vp.width;
+      c.height = vp.height;
+      c.style.width = vp.width / dpr + 'px';
+      c.style.height = vp.height / dpr + 'px';
+      await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+      if (id === gen) en.target.replaceChildren(c);
+    }), {rootMargin: '1500px 0px'});
+    for (let n = 1; n <= doc.numPages; n++) {
+      const d = document.createElement('div');
+      d.className = 'pg';
+      d.dataset.n = n;
+      d.style.width = width + 'px';
+      d.style.height = width * first.height / first.width + 'px';
+      root.append(d);
+      watch.observe(d);
+    }
+  };
+  build();
+  let timer = 0;
+  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 200); });
+  addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    const old = scale;
+    if (e.key === '+' || e.key === '=') scale = Math.min(5, scale * 1.25);
+    else if (e.key === '-' || e.key === '_') scale = Math.max(0.2, scale / 1.25);
+    else if (e.key === 'f' || e.key === 'r') scale = 1;
+    if (scale === old) return;
+    const ratio = scrollY / Math.max(1, document.documentElement.scrollHeight);
+    build();
+    scrollTo(0, ratio * document.documentElement.scrollHeight);
+  });
+} catch (e) {
+  root.textContent = 'Cannot render the PDF: ' + e;
+}
 </script>`

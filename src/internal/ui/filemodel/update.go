@@ -87,6 +87,9 @@ func (m *Model) CloseFilePanel() (tea.Cmd, error) {
 	if remote.IsPath(m.FilePanels[m.FocusedPanelIndex].Location) {
 		remote.ClearCache()
 	}
+	if t := m.FilePanels[m.FocusedPanelIndex].Terminal; t != nil {
+		t.Close()
+	}
 	m.FilePanels = append(m.FilePanels[:m.FocusedPanelIndex],
 		m.FilePanels[m.FocusedPanelIndex+1:]...)
 

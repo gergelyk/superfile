@@ -54,7 +54,7 @@ func TestMain(m *testing.M) {
 }
 
 func defaultTestModel() Model {
-	return GenerateModel(spfPromptChar, shellPromptChar, true, defaultTestMaxHeight, defaultTestWidth)
+	return GenerateModel(true, defaultTestMaxHeight, defaultTestWidth)
 }
 
 func TestModel_HandleUpdate(t *testing.T) {
@@ -70,8 +70,8 @@ func TestModel_HandleUpdate(t *testing.T) {
 
 	t.Run("Pressing confirm on empty input", func(t *testing.T) {
 		actualTest := func(closeOnSuccess bool, openAfterEnter bool) {
-			m := GenerateModel(spfPromptChar, shellPromptChar, closeOnSuccess, defaultTestMaxHeight, defaultTestWidth)
-			m.Open(true)
+			m := GenerateModel(closeOnSuccess, defaultTestMaxHeight, defaultTestWidth)
+			m.Open()
 			assert.True(t, m.IsOpen())
 
 			action, _ := m.HandleUpdate(tea.KeyPressMsg{Code: tea.KeyEnter}, defaultTestCwd)
@@ -88,7 +88,7 @@ func TestModel_HandleUpdate(t *testing.T) {
 
 	t.Run("Validate Prompt Actions", func(t *testing.T) {
 		m := defaultTestModel()
-		m.Open(false)
+		m.Open()
 
 		action, _ := m.HandleUpdate(utils.TeaRuneKeyMsg(SplitCommand), defaultTestCwd)
 		assert.Equal(t, common.NoAction{}, action)
@@ -101,19 +101,13 @@ func TestModel_HandleUpdate(t *testing.T) {
 		assert.Equal(t, common.NoAction{}, action)
 		assert.False(t, m.LastActionSucceeded())
 		assert.NotEmpty(t, m.resultMsg)
-
-		m.setShellMode(true)
-		command := "abc def /xyz"
-		_, _ = m.HandleUpdate(utils.TeaRuneKeyMsg(command), defaultTestCwd)
-		action, _ = m.HandleUpdate(tea.KeyPressMsg{Code: tea.KeyEnter}, defaultTestCwd)
-		assert.Equal(t, common.ShellCommandAction{Command: command}, action)
 	})
 
 	t.Run("Validate Cancel typing", func(t *testing.T) {
 		m := defaultTestModel()
 
 		actualTest := func(closeKey tea.KeyPressMsg, shouldBeOpen bool) {
-			m.Open(true)
+			m.Open()
 			_, _ = m.HandleUpdate(utils.TeaRuneKeyMsg("xyz"), defaultTestCwd)
 			action, _ := m.HandleUpdate(closeKey, defaultTestCwd)
 			assert.Equal(t, common.NoAction{}, action)
@@ -124,37 +118,9 @@ func TestModel_HandleUpdate(t *testing.T) {
 		actualTest(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}, true)
 	})
 
-	t.Run("Switching between shell and SPF mode", func(t *testing.T) {
-		actualTest := func(promptChar string, shellChar string) {
-			m := GenerateModel(promptChar, shellChar, true, defaultTestMaxHeight, defaultTestWidth)
-			m.Open(true)
-			assert.True(t, m.IsShellMode())
-
-			// Shell to prompt
-			action, _ := m.HandleUpdate(utils.TeaRuneKeyMsg(promptChar), defaultTestCwd)
-			assert.False(t, m.IsShellMode())
-			assert.True(t, m.LastActionSucceeded())
-			assert.Equal(t, common.NoAction{}, action)
-
-			// Prompt to shell
-			action, _ = m.HandleUpdate(utils.TeaRuneKeyMsg(shellChar), defaultTestCwd)
-			assert.True(t, m.IsShellMode())
-			assert.True(t, m.LastActionSucceeded())
-			assert.Equal(t, common.NoAction{}, action)
-
-			// Pressing shellChar when you are already on shell shouldn't to anything
-			action, _ = m.HandleUpdate(utils.TeaRuneKeyMsg(shellChar), defaultTestCwd)
-			assert.True(t, m.IsShellMode())
-			assert.True(t, m.LastActionSucceeded())
-			assert.Equal(t, common.NoAction{}, action)
-		}
-		actualTest(">", ":")
-		actualTest("$", "#")
-	})
-
 	t.Run("Validate Cursor Blink update", func(t *testing.T) {
 		m := defaultTestModel()
-		m.Open(true)
+		m.Open()
 		m.textInput.SetValue("abc")
 
 		styles := m.textInput.Styles()
@@ -188,59 +154,9 @@ func TestModel_HandleUpdate(t *testing.T) {
 }
 
 func TestModel_HandleResults(t *testing.T) {
-	t.Run("Verify Shell results update", func(t *testing.T) {
-		m := defaultTestModel()
-		m.Open(true)
-		m.HandleShellCommandResults(0, "")
-
-		// Validate close happens when closeOnSuccess is true
-		assert.True(t, m.LastActionSucceeded())
-		assert.Equal(t, "Command exited with status 0 (No output)", m.resultMsg)
-		assert.False(t, m.IsOpen())
-
-		m.Open(true)
-		m.HandleShellCommandResults(1, "")
-		assert.False(t, m.LastActionSucceeded())
-		assert.Equal(t, "Command exited with status 1 (No output)", m.resultMsg)
-		assert.True(t, m.IsOpen())
-
-		m.closeOnSuccess = false
-		m.HandleShellCommandResults(0, "")
-		// Validate that close does not happen when closeOnSuccess is true
-		assert.True(t, m.LastActionSucceeded())
-		assert.Equal(t, "Command exited with status 0 (No output)", m.resultMsg)
-		assert.True(t, m.IsOpen())
-	})
-
-	t.Run("Verify Shell command output is displayed", func(t *testing.T) {
-		m := defaultTestModel()
-		m.closeOnSuccess = false
-		m.Open(true)
-
-		// Test with single line output
-		m.HandleShellCommandResults(0, "hello world")
-		assert.Equal(t, "Command exited with status 0, Output:\nhello world", m.resultMsg)
-
-		// Test with multi-line output
-		m.HandleShellCommandResults(0, "line1\nline2\nline3")
-		assert.Equal(t, "Command exited with status 0, Output:\nline1\nline2\nline3", m.resultMsg)
-
-		// Test output is trimmed
-		m.HandleShellCommandResults(0, "  trimmed output  \n")
-		assert.Equal(t, "Command exited with status 0, Output:\ntrimmed output", m.resultMsg)
-
-		m.HandleShellCommandResults(0, "ESC SEQ\x1b[2;6H")
-		assert.Equal(t, "Command exited with status 0, Output:\nESC SEQ[2;6H", m.resultMsg)
-
-		// Test with failed command and output
-		m.HandleShellCommandResults(1, "error message")
-		assert.False(t, m.LastActionSucceeded())
-		assert.Equal(t, "Command exited with status 1, Output:\nerror message", m.resultMsg)
-	})
-
 	t.Run("Verify SPF results update", func(t *testing.T) {
-		m := GenerateModel(spfPromptChar, shellPromptChar, false, defaultTestMaxHeight, defaultTestWidth)
-		m.Open(true)
+		m := GenerateModel(false, defaultTestMaxHeight, defaultTestWidth)
+		m.Open()
 		msg := "Test message"
 		m.HandleSPFActionResults(true, msg)
 
@@ -275,26 +191,13 @@ func TestModel_Render(t *testing.T) {
 
 	// Challenges - needs border config strings for render test
 	t.Run("Basic Render Checks", func(t *testing.T) {
-		m := GenerateModel(spfPromptChar, shellPromptChar, true, 10, 40)
-		m.setShellMode(true)
+		m := GenerateModel(true, 10, 40)
 		res := ansi.Strip(m.Render())
 		exp := "" +
-			"╭─┤ " + icon.Terminal + " superfile Prompt (Shell Mode) ├──╮\n" +
-			// 23--------4------------56789012345678901234567890123456789
-			"│ :                                    │\n" +
-			// 23456789012345678901234567890123456789
-			"├──────────────────────────────────────┤\n" +
-			"│ '>' - Get into SPF mode              │\n" +
-			"╰──────────────────────────────────────╯"
-		assert.Equal(t, exp, res)
-		m.setShellMode(false)
-		res = ansi.Strip(m.Render())
-		exp = "" +
 			"╭─┤ " + icon.Terminal + " superfile Prompt (SPF Mode) ├────╮\n" +
 			// 23--------4------------56789012345678901234567890123456789
 			"│ >                                    │\n" +
 			"├──────────────────────────────────────┤\n" +
-			"│ ':' - Get into Shell mode            │\n" +
 			"│ 'open <PATH>' - Open a new panel at a│\n" +
 			"│ 'split' - Open a new panel at the cur│\n" +
 			"│ 'cd <PATH>' - Change directory of cur│\n" +
@@ -306,8 +209,8 @@ func TestModel_Render(t *testing.T) {
 		execute := func(input string, expected string) {
 			// Changing this will need test adjustments
 			width := 10
-			m := GenerateModel(spfPromptChar, shellPromptChar, true, 10, width)
-			m.Open(true)
+			m := GenerateModel(true, 10, width)
+			m.Open()
 			m.textInput.SetValue(input)
 			styles := m.textInput.Styles()
 			styles.Cursor.Blink = false
@@ -315,9 +218,9 @@ func TestModel_Render(t *testing.T) {
 			res := ansi.Strip(m.Render())
 			inputLine := strings.Split(res, "\n")[1]
 			require.Equal(t, width, ansi.StringWidth(inputLine))
-			// | : xxxx |
+			// | > xxxx |
 			// 0123456789
-			content := strings.TrimPrefix(inputLine, "│ : ")
+			content := strings.TrimPrefix(inputLine, "│ > ")
 			content = strings.TrimSuffix(content, " │")
 
 			assert.Equal(t, expected, content)
@@ -329,36 +232,25 @@ func TestModel_Render(t *testing.T) {
 	})
 
 	t.Run("Result Message", func(t *testing.T) {
-		m := GenerateModel(spfPromptChar, shellPromptChar, true, 10, 50)
-		m.setShellMode(true)
-		m.HandleShellCommandResults(0, "")
+		m := GenerateModel(false, 10, 50)
+		m.HandleSPFActionResults(true, "Done")
 		res := ansi.Strip(m.Render())
 		exp := "" +
-			"╭─┤ " + icon.Terminal + " superfile Prompt (Shell Mode) ├────────────╮\n" +
+			"╭─┤ " + icon.Terminal + " superfile Prompt (SPF Mode) ├──────────────╮\n" +
 			// 23--------4------------567890123456789012345678901234567890123456789
-			"│ :                                              │\n" +
-			// 234567890123456789012345678901234567890123456789
+			"│ >                                              │\n" +
 			"├────────────────────────────────────────────────┤\n" +
-			"│ '>' - Get into SPF mode                        │\n" +
+			"│ 'open <PATH>' - Open a new panel at a specified│\n" +
+			"│ 'split' - Open a new panel at the current file │\n" +
+			"│ 'cd <PATH>' - Change directory of current panel│\n" +
 			"├────────────────────────────────────────────────┤\n" +
-			"│ Success : Command exited with status 0 (No outp│\n" +
+			"│ Success : Done                                 │\n" +
 			"╰────────────────────────────────────────────────╯"
 		assert.Equal(t, exp, res)
-		m.HandleShellCommandResults(1, "")
+		m.HandleSPFActionResults(false, "Failed")
 		res = ansi.Strip(m.Render())
-		exp = "" +
-			"╭─┤ " + icon.Terminal + " superfile Prompt (Shell Mode) ├────────────╮\n" +
-			// 23--------4------------567890123456789012345678901234567890123456789
-			"│ :                                              │\n" +
-			// 234567890123456789012345678901234567890123456789
-			"├────────────────────────────────────────────────┤\n" +
-			"│ '>' - Get into SPF mode                        │\n" +
-			"├────────────────────────────────────────────────┤\n" +
-			"│ Error : Command exited with status 1 (No output│\n" +
-			"╰────────────────────────────────────────────────╯"
-		assert.Equal(t, exp, res)
+		assert.Contains(t, res, "│ Error : Failed")
 	})
-	shellModeSuggestion := "':' - Get into Shell mode"
 	var openCmdSuggestion string
 	var splitCmdSuggestion string
 	var cdCmdSuggestion string
@@ -386,7 +278,6 @@ func TestModel_Render(t *testing.T) {
 			name:      "No Input",
 			textInput: "",
 			expectedSuggestions: []string{
-				shellModeSuggestion,
 				openCmdSuggestion,
 				splitCmdSuggestion,
 				cdCmdSuggestion,
@@ -430,7 +321,7 @@ func TestModel_Render(t *testing.T) {
 	for _, tt := range testdataSuggestions {
 		t.Run(tt.name, func(t *testing.T) {
 			m := DefaultModel(defaultTestMaxHeight, defaultTestWidth)
-			m.Open(false)
+			m.Open()
 			m.textInput.SetValue(tt.textInput)
 			res := ansi.Strip(m.Render())
 			resLines := strings.Split(res, "\n")

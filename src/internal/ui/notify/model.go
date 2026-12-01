@@ -91,11 +91,31 @@ func (m *Model) Render(maxWidth int) string {
 	default:
 		inputKeysText = common.ModalConfirmInputText + common.ModalInputSpacingText + common.ModalCancelInputText
 	}
+	if m.confirmAction == PermanentDeleteAction {
+		return m.renderDanger()
+	}
 	if m.wide {
 		return m.renderWide(inputKeysText, maxWidth)
 	}
 	return common.ModalBorderStyle(common.ModalHeight, common.ModalWidth).
 		Render(m.title + "\n\n" + m.content + "\n\n" + inputKeysText)
+}
+
+const (
+	dangerAccent = "#e05050"
+	dangerButton = "#b03030"
+)
+
+// renderDanger draws the confirmation of an irreversible action with a red accent
+func (m *Model) renderDanger() string {
+	bg := common.ModalBGColor
+	title := lipgloss.NewStyle().Background(bg).Foreground(lipgloss.Color(dangerAccent)).Bold(true)
+	confirm := lipgloss.NewStyle().Background(lipgloss.Color(dangerButton)).Foreground(lipgloss.Color("#ffffff"))
+	buttons := confirm.Render(" ("+common.Hotkeys.ConfirmTyping[0]+") Delete ") +
+		common.ModalInputSpacingText + common.ModalCancelInputText
+	return common.ModalBorderStyle(common.ModalHeight, common.ModalWidth).
+		BorderForeground(lipgloss.Color(dangerAccent)).
+		Render(title.Render(m.title) + "\n\n" + m.content + "\n\n" + buttons)
 }
 
 // borderAndPadding is the 2 border and 2 padding columns around the content

@@ -13,12 +13,15 @@ type Model struct {
 	zClient  *zoxidelib.Client
 
 	// State
-	open        bool
-	justOpened  bool // Flag to ignore the opening keystroke
-	textInput   textinput.Model
-	results     []zoxidelib.Result
-	cursor      int // Index of currently selected result for keyboard navigation
-	renderIndex int // Index of first visible result in scrollable list
+	open       bool
+	justOpened bool // Flag to ignore the opening keystroke
+	textInput  textinput.Model
+	results    []zoxidelib.Result
+	// resultsQuery is the query that results belong to, loaded tells if there are any results yet
+	resultsQuery string
+	loaded       bool
+	cursor       int // Index of currently selected result for keyboard navigation
+	renderIndex  int // Index of first visible result in scrollable list
 
 	// Dimensions - Exported, since model will be dynamically adjusting them
 	width int

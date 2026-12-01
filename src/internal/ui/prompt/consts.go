@@ -12,14 +12,12 @@ const (
 	CdCommand    = "cd"
 
 	// We could later make this configurable. But, not needed now.
-	spfPromptChar   = ">"
-	shellPromptChar = ":"
+	spfPromptChar = ">"
 
 	successMessagePrefix = "Success"
 	failureMessagePrefix = "Error"
 
-	shellModeString = "(Shell Mode)"
-	spfModeString   = "(SPF Mode)"
+	spfModeString = "(SPF Mode)"
 
 	// Error message string
 	tokenizationError    = "Failed during tokenization"
@@ -54,20 +52,6 @@ const (
 	// expectedArgCount is the expected number of prompt arguments
 	expectedArgCount = 2
 )
-
-func modeString(shellMode bool) string {
-	if shellMode {
-		return shellModeString
-	}
-	return spfModeString
-}
-
-func shellPrompt(shellMode bool) string {
-	if shellMode {
-		return shellPromptChar
-	}
-	return spfPromptChar
-}
 
 func defaultCommandSlice() []promptCommand {
 	return []promptCommand{

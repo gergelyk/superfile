@@ -19,13 +19,26 @@ const (
 	propertyDateFormat = "2006-01-02 15:04"
 )
 
+// SizeProperty returns the name of the size property for the given way of counting
+func SizeProperty(onDisk, withDirs bool) string {
+	switch {
+	case onDisk && withDirs:
+		return propDiskSizeAll
+	case onDisk:
+		return propDiskSize
+	case withDirs:
+		return propActualSizeAll
+	}
+	return propActualSize
+}
+
 // Properties returns the names of the properties that can be shown in a file panel column.
 // Name and the size of the selection are not included, as they make no sense there.
 func Properties() []string {
 	props := []string{
 		propActualSize,
-		propDiskSize,
 		propActualSizeAll,
+		propDiskSize,
 		propDiskSizeAll,
 		keyFileType,
 		keyPermissions,

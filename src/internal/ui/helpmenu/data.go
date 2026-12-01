@@ -53,11 +53,6 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
-			hotkey:         common.Hotkeys.OpenCommandLine,
-			description:    "Run a shell command (on the remote host in a remote panel)",
-			hotkeyWorkType: globalType,
-		},
-		{
 			hotkey:         common.Hotkeys.OpenSPFPrompt,
 			description:    "Open SPF prompt",
 			hotkeyWorkType: globalType,
@@ -133,6 +128,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		{
 			hotkey:         common.Hotkeys.ToggleFooter,
 			description:    "Toggle footer",
+			hotkeyWorkType: globalType,
+		},
+		{
+			hotkey:         common.Hotkeys.ToggleTerminal,
+			description:    "Toggle the built-in terminal",
 			hotkeyWorkType: globalType,
 		},
 		{
@@ -399,6 +399,16 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		{
 			hotkey:         common.Hotkeys.OpenDocker,
 			description:    "Browse the files of a running Docker container",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.RestoreTrash,
+			description:    "Restore files from the trash (needs gio)",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.ShowExif,
+			description:    "Show EXIF data of a JPEG image",
 			hotkeyWorkType: normalType,
 		},
 		{

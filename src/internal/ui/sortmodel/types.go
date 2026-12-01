@@ -18,6 +18,7 @@ const (
 // sortMenuOrder is the order of the kinds in the menu. The kinds keep their numbers, which are used by
 // the default_sort_type config.
 var sortMenuOrder = []SortKind{ //nolint: gochecknoglobals // Effectively const
+	SortByNatural,
 	SortByName,
 	SortBySize,
 	SortBySizeDirs,
@@ -26,7 +27,6 @@ var sortMenuOrder = []SortKind{ //nolint: gochecknoglobals // Effectively const
 	SortByDate,
 	SortByDateCreated,
 	SortByType,
-	SortByNatural,
 }
 
 var SortOptionsStr = []string{ //nolint: gochecknoglobals // Effectively const

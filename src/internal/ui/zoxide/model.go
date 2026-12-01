@@ -88,6 +88,15 @@ func (m *Model) HandleUpdate(msg tea.Msg) (common.ModelAction, tea.Cmd) {
 }
 
 func (m *Model) handleConfirm() common.ModelAction {
+	// Enter may come before the results of the last typed query, so ask zoxide again instead of using stale ones
+	if m.zClient != nil && (!m.loaded || m.resultsQuery != m.textInput.Value()) {
+		results, err := m.zClient.QueryWithOptions(false, true, true, strings.Fields(m.textInput.Value())...)
+		if err != nil {
+			return common.NoAction{}
+		}
+		m.results = results
+		m.cursor = 0
+	}
 	// If we have results and a valid selection, navigate to selected result
 	if len(m.results) > 0 && m.cursor >= 0 && m.cursor < len(m.results) {
 		selectedResult := m.results[m.cursor]
@@ -118,7 +127,7 @@ func (m *Model) GetQueryCmd(query string) tea.Cmd {
 
 	return func() tea.Msg {
 		queryFields := strings.Fields(query)
-		results, err := m.zClient.QueryAll(queryFields...)
+		results, err := m.zClient.QueryWithOptions(false, true, true, queryFields...)
 		if err != nil {
 			slog.Debug("Zoxide query failed", "query", query, "error", err, "id", reqID)
 			return NewUpdateMsg(query, []zoxidelib.Result{}, reqID)
@@ -140,6 +149,8 @@ func (msg UpdateMsg) Apply(m *Model) tea.Cmd {
 	}
 
 	m.results = msg.results
+	m.resultsQuery = msg.query
+	m.loaded = true
 	m.cursor = 0
 	m.renderIndex = 0
 

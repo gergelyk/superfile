@@ -1,7 +1,6 @@
 package prompt
 
 import (
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -15,23 +14,19 @@ import (
 )
 
 func DefaultModel(maxHeight int, width int) Model {
-	return GenerateModel(common.Hotkeys.OpenSPFPrompt[0],
-		common.Hotkeys.OpenCommandLine[0], common.Config.ShellCloseOnSuccess, maxHeight, width)
+	return GenerateModel(common.Config.ShellCloseOnSuccess, maxHeight, width)
 }
 
-func GenerateModel(spfPromptHotkey string, shellPromptHotkey string, closeOnSuccess bool,
-	maxHeight int, width int) Model {
+func GenerateModel(closeOnSuccess bool, maxHeight int, width int) Model {
 	m := Model{
-		headline:          icon.Terminal + icon.Space + promptHeadlineText,
-		open:              false,
-		shellMode:         true,
-		textInput:         common.GeneratePromptTextInput(),
-		commands:          defaultCommandSlice(),
-		spfPromptHotkey:   spfPromptHotkey,
-		shellPromptHotkey: shellPromptHotkey,
-		actionSuccess:     true,
-		closeOnSuccess:    closeOnSuccess,
+		headline:       icon.Terminal + icon.Space + promptHeadlineText,
+		open:           false,
+		textInput:      common.GeneratePromptTextInput(),
+		commands:       defaultCommandSlice(),
+		actionSuccess:  true,
+		closeOnSuccess: closeOnSuccess,
 	}
+	m.textInput.Prompt = spfPromptChar + " "
 	m.SetMaxHeight(maxHeight)
 	m.SetWidth(width)
 	return m
@@ -71,7 +66,7 @@ func (m *Model) handleConfirm(cwdLocation string) common.ModelAction {
 
 	// Create Action based on input
 	var err error
-	action, err := getPromptAction(m.shellMode, m.textInput.Value(), cwdLocation)
+	action, err := getPromptAction(m.textInput.Value(), cwdLocation)
 	if err == nil {
 		m.resultMsg = ""
 		m.actionSuccess = true
@@ -90,31 +85,10 @@ func (m *Model) handleConfirm(cwdLocation string) common.ModelAction {
 
 func (m *Model) handleNormalKeyInput(msg tea.KeyPressMsg) tea.Cmd {
 	var cmd tea.Cmd
-	switch {
-	case m.textInput.Value() == "" && msg.String() == m.spfPromptHotkey:
-		m.setShellMode(false)
-	case m.textInput.Value() == "" && msg.String() == m.shellPromptHotkey:
-		m.setShellMode(true)
-	default:
-		m.textInput, cmd = common.UpdateTextInput(m.textInput, msg)
-	}
+	m.textInput, cmd = common.UpdateTextInput(m.textInput, msg)
 	m.resultMsg = ""
 	m.actionSuccess = true
 	return cmd
-}
-
-// After action is performed, model will update the Model with results
-func (m *Model) HandleShellCommandResults(retCode int, output string) {
-	m.actionSuccess = retCode == 0
-	m.resultMsg = fmt.Sprintf("Command exited with status %d", retCode)
-
-	output = strings.TrimSpace(common.MakePrintableWithEscCheck(output, false))
-	if output != "" {
-		m.resultMsg += ", Output:\n" + output
-	} else {
-		m.resultMsg += " (No output)"
-	}
-	m.CloseOnSuccessIfNeeded()
 }
 
 // After action is performed, model will update the prompt.Model with results
@@ -127,32 +101,19 @@ func (m *Model) HandleSPFActionResults(success bool, msg string) {
 
 func (m *Model) Render() string {
 	r := ui.PromptRenderer(m.maxHeight, m.width)
-	r.SetBorderTitle(m.headline + " " + modeString(m.shellMode))
+	r.SetBorderTitle(m.headline + " " + spfModeString)
 	r.AddLines(" " + common.ViewInput(m.textInput))
 
-	if !m.shellMode {
-		// To make sure its added one time only per render call
-		hintSectionAdded := false
-		if m.textInput.Value() == "" {
+	command := getFirstToken(m.textInput.Value())
+	hintSectionAdded := false
+	for _, cmd := range m.commands {
+		if strings.HasPrefix(cmd.command, command) {
 			if !hintSectionAdded {
 				r.AddSection()
 				hintSectionAdded = true
 			}
-			r.AddLines(" '" + m.shellPromptHotkey + "' - Get into Shell mode")
+			r.AddLines(" '" + cmd.usage + "' - " + cmd.description)
 		}
-		command := getFirstToken(m.textInput.Value())
-		for _, cmd := range m.commands {
-			if strings.HasPrefix(cmd.command, command) {
-				if !hintSectionAdded {
-					r.AddSection()
-					hintSectionAdded = true
-				}
-				r.AddLines(" '" + cmd.usage + "' - " + cmd.description)
-			}
-		}
-	} else if m.textInput.Value() == "" {
-		r.AddSection()
-		r.AddLines(" '" + m.spfPromptHotkey + "' - Get into SPF mode")
 	}
 
 	if m.resultMsg != "" {
@@ -168,29 +129,18 @@ func (m *Model) Render() string {
 	return r.Render()
 }
 
-func (m *Model) Open(shellMode bool) {
+func (m *Model) Open() {
 	m.open = true
-	m.setShellMode(shellMode)
 	_ = m.textInput.Focus()
-}
-
-func (m *Model) setShellMode(shellMode bool) {
-	m.shellMode = shellMode
-	m.textInput.Prompt = shellPrompt(m.shellMode) + " "
 }
 
 func (m *Model) Close() {
 	m.open = false
-	m.setShellMode(true)
 	m.textInput.SetValue("")
 }
 
 func (m *Model) IsOpen() bool {
 	return m.open
-}
-
-func (m *Model) IsShellMode() bool {
-	return m.shellMode
 }
 
 func (m *Model) LastActionSucceeded() bool {

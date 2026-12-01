@@ -118,7 +118,7 @@ func (m *model) peekFooter() tea.Cmd {
 
 // endFooterPeek hides the footer shown by peekFooter once the focus is outside of it
 func (m *model) endFooterPeek() tea.Cmd {
-	if !m.footerPeek || m.focusPanel == processBarFocus || m.focusPanel == metadataFocus ||
+	if !m.footerPeek || m.terminalOpen || m.focusPanel == processBarFocus || m.focusPanel == metadataFocus ||
 		m.focusPanel == clipboardFocus {
 		return nil
 	}

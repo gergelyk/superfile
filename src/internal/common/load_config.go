@@ -83,8 +83,12 @@ func ValidateConfig(c *ConfigType) error {
 		}
 	}
 
+	if c.TerminalCwdPollSeconds < 0 {
+		return errors.New(LoadConfigError("terminal_cwd_poll_seconds", "The interval cannot be negative."))
+	}
+
 	if c.DefaultSortType < 0 || c.DefaultSortType > 8 {
-		return errors.New(LoadConfigError("default_sort_type", "Default sort type must be between 0 and 6."))
+		return errors.New(LoadConfigError("default_sort_type", "Default sort type must be between 0 and 8."))
 	}
 
 	if c.FilePanelNamePercent < FileNameRatioMin || c.FilePanelNamePercent > FileNameRatioMax {

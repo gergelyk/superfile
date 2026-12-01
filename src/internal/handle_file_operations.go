@@ -717,6 +717,8 @@ func (msg ViewerActionMsg) ApplyToModel(m *model) tea.Cmd {
 	verb, num, hasNum := strings.Cut(msg.action, ":")
 	cut := strings.HasPrefix(verb, "move") || verb == "do-move"
 	switch {
+	case !hasNum && (verb == "delete" || verb == "delete-permanent"):
+		return m.getDeleteTriggerCmd(verb == "delete-permanent")
 	case hasNum && (verb == "do-copy" || verb == "do-move") && len(num) == 1 && num[0] >= '0' && num[0] <= '9':
 		return m.getTransferToPanelCmd((int(num[0]-'0')+9)%10, cut) //nolint:mnd // key 0 is the tenth panel
 	case !hasNum && (verb == "copy-next" || verb == "move-next"):
@@ -747,28 +749,100 @@ func NewViewerNavMsg(delta int) (ViewerNavMsg, <-chan ViewerNavReply) {
 	return ViewerNavMsg{delta: delta, reply: reply}, reply
 }
 
-// ApplyToModel moves the cursor to the next file in the given direction, skipping directories,
-// and prepares the viewer page of that file
+// ApplyToModel moves the cursor by |delta| files in the given direction, skipping directories, and stops
+// at the first or the last file. It prepares the viewer page of the file under the cursor.
 func (msg ViewerNavMsg) ApplyToModel(m *model) tea.Cmd {
 	panel := m.getFocusedFilePanel()
 	step := 1
 	if msg.delta < 0 {
 		step = -1
 	}
-	for i := panel.GetCursor() + step; i >= 0 && i < panel.ElemCount(); i += step {
-		if panel.GetElementAtIdx(i).Directory {
+	target, files := -1, 0
+	for i := panel.GetCursor() + step; i >= 0 && i < panel.ElemCount() && files < max(msg.delta, -msg.delta); i += step {
+		if !panel.GetElementAtIdx(i).Directory {
+			target = i
+			files++
+		}
+	}
+	if target < 0 {
+		msg.reply <- ViewerNavReply{}
+		return nil
+	}
+	for panel.GetCursor() != target {
+		if step < 0 {
+			panel.ListUp()
+		} else {
+			panel.ListDown()
+		}
+	}
+	path := panel.GetFocusedItem().Location
+	return func() tea.Msg {
+		url, err := viewTarget(path)
+		msg.reply <- ViewerNavReply{URL: url, Err: err}
+		return nil
+	}
+}
+
+// ViewerImagesMsg is sent when a viewer window asks for the images of the directory of the focused panel
+type ViewerImagesMsg struct {
+	BaseMessage
+
+	reply chan []viewer.ImageItem
+}
+
+// NewViewerImagesMsg returns the message and the channel that receives the images
+func NewViewerImagesMsg() (ViewerImagesMsg, <-chan []viewer.ImageItem) {
+	reply := make(chan []viewer.ImageItem, 1)
+	return ViewerImagesMsg{reply: reply}, reply
+}
+
+// ApplyToModel lists the local images of the focused panel, the one under the cursor is marked
+func (msg ViewerImagesMsg) ApplyToModel(m *model) tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	var items []viewer.ImageItem
+	for i := range panel.ElemCount() {
+		el := panel.GetElementAtIdx(i)
+		if el.Directory || (remote.IsPath(el.Location) && !remote.IsWebDAVPath(el.Location)) ||
+			!viewer.IsImage(el.Location) {
+			continue
+		}
+		items = append(items, viewer.ImageItem{Path: el.Location, Current: i == panel.GetCursor(),
+			Selected: panel.CheckSelected(el.Location)})
+	}
+	msg.reply <- items
+	return nil
+}
+
+// ViewerGotoMsg is sent when an image is chosen in the image column of a viewer window
+type ViewerGotoMsg struct {
+	BaseMessage
+
+	path  string
+	reply chan ViewerNavReply
+}
+
+// NewViewerGotoMsg returns the message and the channel that receives the address of the new page
+func NewViewerGotoMsg(path string) (ViewerGotoMsg, <-chan ViewerNavReply) {
+	reply := make(chan ViewerNavReply, 1)
+	return ViewerGotoMsg{path: path, reply: reply}, reply
+}
+
+// ApplyToModel moves the cursor to the file and prepares its viewer page
+func (msg ViewerGotoMsg) ApplyToModel(m *model) tea.Cmd {
+	panel := m.getFocusedFilePanel()
+	for i := range panel.ElemCount() {
+		if panel.GetElementAtIdx(i).Location != msg.path {
 			continue
 		}
 		for panel.GetCursor() != i {
-			if step < 0 {
+			if panel.GetCursor() > i {
 				panel.ListUp()
 			} else {
 				panel.ListDown()
 			}
 		}
-		path := panel.GetFocusedItem().Location
 		return func() tea.Msg {
-			url, err := viewTarget(path)
+			url, err := viewTarget(msg.path)
 			msg.reply <- ViewerNavReply{URL: url, Err: err}
 			return nil
 		}
@@ -872,6 +946,12 @@ func (m *model) confirmEditorPicker() tea.Cmd {
 	}
 	if purpose == pickBranch {
 		return m.confirmGitBranch(idx)
+	}
+	if purpose == pickExif {
+		return nil
+	}
+	if purpose == pickTrash {
+		return m.restoreFromTrash(idx)
 	}
 	if purpose == pickContainer {
 		return m.openContainer(idx)

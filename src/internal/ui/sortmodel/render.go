@@ -18,7 +18,7 @@ func (m *Model) Render() string {
 		if i == m.Cursor {
 			cursor = common.FilePanelCursorStyle.Render(icon.Cursor)
 		}
-		sortOptionsContent.WriteString(cursor + common.ModalStyle.Render(" "+option) + "\n")
+		sortOptionsContent.WriteString(cursor + common.ModalStyle.Render(fmt.Sprintf(" %d %s", i, option)) + "\n")
 	}
 	bottomBorder := common.GenerateFooterBorder(
 		fmt.Sprintf("%s/%s", strconv.Itoa(m.Cursor+1),

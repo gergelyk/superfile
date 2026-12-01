@@ -9,6 +9,7 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
+	"github.com/yorukot/superfile/src/internal/ui/terminal"
 )
 
 // Make sure to use New() to ensure that maps are initialized
@@ -22,6 +23,8 @@ type Model struct {
 	cursor      int
 	renderIndex int
 	IsFocused   bool
+	// Terminal is the shell of the panel, nil until it is first opened
+	Terminal *terminal.Session
 	// GitInfo is the branch and status of the repository of the directory, shown in the bottom left corner
 	GitInfo string
 	// GitMarks are the git status marks of the items by name, nil outside of a repository

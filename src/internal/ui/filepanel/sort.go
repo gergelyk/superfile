@@ -67,6 +67,21 @@ func getOrderingFunc(elements []Element, reversed bool, sortKind sortmodel.SortK
 }
 
 // filesAfterDirs keeps directories before files, whatever the order of the rest is
+// SizeProperty returns the column property that shows the sizes the sort kind orders by
+func SizeProperty(kind sortmodel.SortKind) (string, bool) {
+	switch kind { //nolint:exhaustive // the other kinds do not order by size
+	case sortmodel.SortBySize:
+		return metadata.SizeProperty(false, false), true
+	case sortmodel.SortBySizeDirs:
+		return metadata.SizeProperty(false, true), true
+	case sortmodel.SortBySizeDisk:
+		return metadata.SizeProperty(true, false), true
+	case sortmodel.SortBySizeDiskDirs:
+		return metadata.SizeProperty(true, true), true
+	}
+	return "", false
+}
+
 func filesAfterDirs(elements []Element, order sliceOrderFunc) sliceOrderFunc {
 	return func(i, j int) bool {
 		if elements[i].Directory != elements[j].Directory {

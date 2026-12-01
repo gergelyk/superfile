@@ -98,6 +98,16 @@ func (b *davBackend) CreateEmpty(p string) error {
 	return b.c.Write(p, nil, filePerm)
 }
 
+// ReadRange reads up to n bytes from offset off
+func (b *davBackend) ReadRange(p string, off, n int64) ([]byte, error) {
+	rc, err := b.c.ReadStreamRange(p, off, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(io.LimitReader(rc, n))
+}
+
 func (b *davBackend) Open(p string) (io.ReadCloser, error) { return b.c.ReadStream(p) }
 func (b *davBackend) RemoveAll(p string) error             { return b.c.RemoveAll(p) }
 func (b *davBackend) Rename(oldPath, newPath string) error {

@@ -207,6 +207,9 @@ func (m *model) confirmRename() tea.Cmd {
 func (m *model) confirmSortOptions() {
 	panel := m.getFocusedFilePanel()
 	panel.SortKind = m.sortModal.GetSelectedKind()
+	if property, ok := filepanel.SizeProperty(panel.SortKind); ok {
+		panel.SetProperty(property)
+	}
 	m.sortModal.Close()
 }
 

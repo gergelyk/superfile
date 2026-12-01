@@ -433,7 +433,7 @@ func TestUnlockErrorModalMutex(t *testing.T) {
 		m.mutexErrorModal.Lock()
 		m.typingModal = typingModal{open: true}
 		pModel := prompt.DefaultModel(10, 10)
-		pModel.Open(false)
+		pModel.Open()
 		m.promptModal = pModel
 		zModel := zoxideui.GenerateModel(nil, 50, 80)
 		zModel.Open()
@@ -454,7 +454,7 @@ func TestUnlockErrorModalMutex(t *testing.T) {
 		m.mutexErrorModal.Lock()
 		m.typingModal = typingModal{open: true}
 		pModel := prompt.DefaultModel(10, 10)
-		pModel.Open(false)
+		pModel.Open()
 		m.promptModal = pModel
 		zModel := zoxideui.GenerateModel(nil, 50, 80)
 		zModel.Open()

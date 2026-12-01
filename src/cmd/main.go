@@ -16,6 +16,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/metadata"
+	"github.com/yorukot/superfile/src/internal/ui/preview"
 	"github.com/yorukot/superfile/src/internal/ui/viewer"
 	"github.com/yorukot/superfile/src/pkg/utils"
 
@@ -180,6 +181,18 @@ func spfAppAction(_ context.Context, c *cli.Command) error {
 	viewer.SetActionHandler(func(action string) { p.Send(internal.NewViewerActionMsg(action)) })
 	viewer.SetNavHandler(func(delta int) (string, error) {
 		msg, reply := internal.NewViewerNavMsg(delta)
+		p.Send(msg)
+		r := <-reply
+		return r.URL, r.Err
+	})
+	viewer.SetListHandler(func() []viewer.ImageItem {
+		msg, reply := internal.NewViewerImagesMsg()
+		p.Send(msg)
+		return <-reply
+	})
+	viewer.SetRemoteThumbHandler(preview.DavThumbnail)
+	viewer.SetGotoHandler(func(path string) (string, error) {
+		msg, reply := internal.NewViewerGotoMsg(path)
 		p.Send(msg)
 		r := <-reply
 		return r.URL, r.Err

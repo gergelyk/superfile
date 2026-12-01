@@ -33,10 +33,7 @@ func TestModel_Update_Prompt(t *testing.T) {
 
 	// We want to test these. TODO : complete important tests
 	// 1. Being able to open prompt
-	// 1a. Open in shell mode, 1b. Open in prompt mode 1c. Switching between then
 
-	// 2. Being able to execute shell commands
-	// 3. Shell command failure is handled and prompt stays open
 	// 4. Successful Model actions - Split, Cd, Open new panel
 	// 4a. Working split
 	// 4b. Working cd : cd to abs path, cd to relative path, cd to home
@@ -71,7 +68,6 @@ func TestModel_Update_Prompt(t *testing.T) {
 	testBasicPromptFunctionality(t, dir1)
 	testPanelOperations(t, dir1, dir2, curTestDir)
 	testDirectoryHandlingWithQuotes(t, curTestDir, dir1)
-	testShellCommandsWithQuotes(t, curTestDir, dir1)
 }
 
 // testBasicPromptFunctionality tests opening, closing and basic command execution
@@ -79,39 +75,11 @@ func testBasicPromptFunctionality(t *testing.T, dir1 string) {
 	t.Run("Basic Prompt Opening", func(t *testing.T) {
 		m := defaultTestModel(dir1)
 		assert.False(t, m.promptModal.IsOpen())
-		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenCommandLine[0]))
-		assert.True(t, m.promptModal.IsOpen())
-		assert.True(t, m.promptModal.IsShellMode())
-
-		// Switching between modes
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenSPFPrompt[0]))
-		assert.False(t, m.promptModal.IsShellMode(), "Pressing prompt key should switch to prompt mode")
-		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenCommandLine[0]))
-		assert.True(t, m.promptModal.IsShellMode(), "Pressing shell key should switch to shell mode")
+		assert.True(t, m.promptModal.IsOpen())
 
-		// Closing and opening in prompt mode
 		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.CancelTyping[0]))
 		assert.False(t, m.promptModal.IsOpen())
-		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenSPFPrompt[0]))
-		assert.True(t, m.promptModal.IsOpen())
-		assert.False(t, m.promptModal.IsShellMode())
-	})
-
-	t.Run("Shell command execution", func(t *testing.T) {
-		m := defaultTestModel(dir1)
-
-		TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenCommandLine[0]))
-		// Prefer cross platform command
-		TeaUpdate(m, utils.TeaRuneKeyMsg("mkdir test_dir"))
-		TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-		assert.True(t, m.promptModal.LastActionSucceeded())
-		assert.DirExists(t, filepath.Join(dir1, "test_dir"))
-
-		// Invalid command shouldn't cause issues.
-		TeaUpdate(m, utils.TeaRuneKeyMsg("xyz_non_exisiting_command"))
-		TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-		assert.False(t, m.promptModal.LastActionSucceeded())
-		assert.True(t, m.promptModal.IsOpen())
 	})
 
 	t.Run("Model closing", func(t *testing.T) {
@@ -375,34 +343,6 @@ func testDirectoryHandlingWithQuotes(t *testing.T, curTestDir, dir1 string) {
 				"cd with single quoted env var works in superfile (unlike bash)",
 			)
 			assert.Equal(t, xdg.Home, m.getFocusedFilePanel().Location)
-		})
-	})
-}
-
-// testShellCommandsWithQuotes tests shell command execution with quoted arguments
-func testShellCommandsWithQuotes(t *testing.T, curTestDir, dir1 string) {
-	t.Run("Shell command with quotes", func(t *testing.T) {
-		dirWithSpaces := filepath.Join(curTestDir, "test dir with spaces")
-		utils.SetupDirectories(t, dirWithSpaces)
-
-		t.Run("shell command with double quotes", func(t *testing.T) {
-			m := defaultTestModel(dir1)
-			TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenCommandLine[0]))
-
-			TeaUpdate(m, utils.TeaRuneKeyMsg(`mkdir "`+filepath.Join(dir1, "new dir with spaces")+`"`))
-			TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-			assert.True(t, m.promptModal.LastActionSucceeded(), "shell command with quotes should work")
-			assert.DirExists(t, filepath.Join(dir1, "new dir with spaces"))
-		})
-
-		t.Run("shell command with single quotes", func(t *testing.T) {
-			m := defaultTestModel(dir1)
-			TeaUpdate(m, utils.TeaRuneKeyMsg(common.Hotkeys.OpenCommandLine[0]))
-
-			TeaUpdate(m, utils.TeaRuneKeyMsg(`mkdir '`+filepath.Join(dir1, "another dir with spaces")+`'`))
-			TeaUpdate(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-			assert.True(t, m.promptModal.LastActionSucceeded(), "shell command with single quotes should work")
-			assert.DirExists(t, filepath.Join(dir1, "another dir with spaces"))
 		})
 	})
 }

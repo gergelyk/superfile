@@ -105,6 +105,8 @@ type model struct {
 	pickerPurpose pickerPurpose
 	// pendingContainers are the names of the containers listed in the picker
 	pendingContainers []string
+	// pendingTrash are the trash:/// URIs listed in the picker
+	pendingTrash []string
 	// pendingUnmount is the mount point that the user is asked to confirm to unmount
 	pendingUnmount string
 	// pendingRestoreItem is the restore of a backup that waits for confirmation
@@ -130,6 +132,8 @@ type model struct {
 	firstTextInput       bool
 	toggleFooter         bool
 	footerPeek           bool // footer is shown only until the focus leaves it
+	terminalPolling      bool // the periodic check of the directory of the shell is scheduled
+	terminalOpen         bool // the terminal covers the footer and gets the keys
 	firstLoadingComplete bool
 	firstUse             bool
 

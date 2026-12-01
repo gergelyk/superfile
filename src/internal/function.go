@@ -79,7 +79,7 @@ func statPathNow(p string) (os.FileInfo, error) {
 }
 
 func renameIfDuplicate(destination string) (string, error) {
-	if _, err := statPath(destination); os.IsNotExist(err) {
+	if _, err := statPath(destination); errors.Is(err, os.ErrNotExist) {
 		return destination, nil
 	} else if err != nil {
 		return "", err
@@ -104,7 +104,7 @@ func renameIfDuplicate(destination string) (string, error) {
 	for i := counter; i < 10_000; i++ {
 		newName := fmt.Sprintf("%s-%d%s", name, i, ext)
 		newPath := filepath.Join(dir, newName)
-		if _, err := statPath(newPath); os.IsNotExist(err) {
+		if _, err := statPath(newPath); errors.Is(err, os.ErrNotExist) {
 			return newPath, nil
 		}
 	}

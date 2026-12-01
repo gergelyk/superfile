@@ -6,17 +6,12 @@ import "charm.land/bubbles/v2/textinput"
 type Model struct {
 
 	// Configuration
-	headline          string
-	commands          []promptCommand
-	spfPromptHotkey   string
-	shellPromptHotkey string
-	closeOnSuccess    bool
+	headline       string
+	commands       []promptCommand
+	closeOnSuccess bool
 
 	// State
-	open bool
-	// whether its shellMode or spfMode
-	// Always use setShellMode to adjust
-	shellMode bool
+	open      bool
 	textInput textinput.Model
 	resultMsg string
 

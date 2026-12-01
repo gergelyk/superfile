@@ -31,6 +31,8 @@ const (
 	pickBranch
 	pickStage
 	pickLog
+	pickTrash
+	pickExif
 )
 
 // Indexes of the products in the picker
