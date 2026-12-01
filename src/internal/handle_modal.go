@@ -23,6 +23,7 @@ func (m *model) cancelTypingModal() {
 	m.typingModal.open = false
 	m.typingModal.md5Sources = nil
 	m.typingModal.git = nil
+	m.typingModal.filter = false
 	m.typingModal.pinLocation = ""
 	m.typingModal.nameSelected = false
 	m.typingModal.err = ""

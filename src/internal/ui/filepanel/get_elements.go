@@ -36,12 +36,15 @@ func (m *Model) getDirectoryElements(displayDotFile bool) []Element {
 		_, err := e.Info()
 		return err != nil || (strings.HasPrefix(e.Name(), ".") && !displayDotFile)
 	})
+	dirEntries, ignored := m.applyGitIgnore(m.applyFilter(dirEntries))
 
 	// No files/directories to process
 	if len(dirEntries) == 0 {
 		return nil
 	}
-	return sortFileElement(m.SortKind, m.SortReversed, dirEntries, m.Location)
+	elements := sortFileElement(m.SortKind, m.SortReversed, dirEntries, m.Location)
+	markIgnored(elements, ignored)
+	return elements
 }
 
 // getDirectoryElementsBySearch returns filtered directory elements based on search string
@@ -56,6 +59,7 @@ func (m *Model) getDirectoryElementsBySearch(displayDotFile bool) []Element {
 	folderElementMap := map[string]os.DirEntry{}
 	fileAndDirectories := []string{}
 
+	items, ignored := m.applyGitIgnore(m.applyFilter(items))
 	for _, item := range items {
 		fileInfo, err := item.Info()
 		if err != nil {
@@ -80,7 +84,9 @@ func (m *Model) getDirectoryElementsBySearch(displayDotFile bool) []Element {
 		dirElements = append(dirElements, resultItem)
 	}
 
-	return sortFileElement(m.SortKind, m.SortReversed, dirElements, m.Location)
+	elements := sortFileElement(m.SortKind, m.SortReversed, dirElements, m.Location)
+	markIgnored(elements, ignored)
+	return elements
 }
 
 // Helper to decide whether to skip updating a panel this tick.
@@ -101,6 +107,7 @@ func (m *Model) shouldSkipPanelUpdate(nowTime time.Time) bool {
 
 func (m *Model) UpdateElementsIfNeeded(force bool, displayDotFile bool) {
 	nowTime := time.Now()
+	m.DotFilesHidden = !displayDotFile
 	if force || !m.shouldSkipPanelUpdate(nowTime) {
 		// Load elements for this panel (with/without search filter)
 		m.element = m.getElements(displayDotFile)

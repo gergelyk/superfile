@@ -849,7 +849,7 @@ const noProperty = "(none)"
 func (m *model) openPropertyPicker() {
 	items := append([]string{noProperty}, metadata.Properties()...)
 	m.pickerPurpose = pickProperty
-	m.editorPicker.Open("Column property", items)
+	m.editorPicker.Open("Show Property", items)
 	m.editorPicker.ZeroBased = true
 	if i := slices.Index(items, m.getFocusedFilePanel().Property); i > 0 {
 		m.editorPicker.Cursor = i

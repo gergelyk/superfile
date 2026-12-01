@@ -79,6 +79,9 @@ func (m *model) typineModalRender() string {
 	if g := m.typingModal.git; g != nil {
 		previewPath = g.title
 	}
+	if m.typingModal.filter {
+		previewPath = "Filter: glob patterns separated by |"
+	}
 
 	fileLocation := common.FilePanelTopDirectoryIconStyle.Render(" "+icon.Directory+icon.Space) +
 		common.FilePanelTopPathStyle.Render(
@@ -94,6 +97,9 @@ func (m *model) typineModalRender() string {
 	}
 	if g := m.typingModal.git; g != nil {
 		confirmLabel = g.confirm
+	}
+	if m.typingModal.filter {
+		confirmLabel = "Apply"
 	}
 	confirm := common.ModalConfirm.Render(" (" + common.Hotkeys.ConfirmTyping[0] + ") " + confirmLabel + " ")
 	errLine := common.ProcessErrorStyle.Render(

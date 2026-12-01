@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
@@ -135,4 +136,17 @@ func abs(x int) int {
 		return -x
 	}
 	return x
+}
+
+// SizeOnDisk returns the space allocated for the file
+func SizeOnDisk(info os.FileInfo) int64 {
+	return getSizeOnDisk(info)
+}
+
+// CreationTime returns the birth time of the file, or its modification time when the file system has none
+func CreationTime(path string, info os.FileInfo) time.Time {
+	if t, ok := getCreationTime(path, info); ok {
+		return t
+	}
+	return info.ModTime()
 }

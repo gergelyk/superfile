@@ -144,12 +144,13 @@ func (m *Model) renderSearchBar(r *rendering.Renderer) {
 // TODO : Unit test this
 func (m *Model) renderFooter(r *rendering.Renderer, selectedCount uint) {
 	sortLabel, sortIcon := m.getSortInfo()
-	modeLabel, modeIcon := m.getPanelModeInfo(selectedCount)
 	cursorStr := m.getCursorString()
+	if m.PanelMode == SelectMode || selectedCount > 0 {
+		cursorStr += fmt.Sprintf(" (%d)", selectedCount)
+	}
 
 	if common.Config.Nerdfont {
 		sortLabel = sortIcon + icon.Space + sortLabel
-		modeLabel = modeIcon + icon.Space + modeLabel
 	} else {
 		// TODO : Figure out if we can set icon.Space to " " if nerdfont is false
 		// That would simplify code
@@ -158,7 +159,12 @@ func (m *Model) renderFooter(r *rendering.Renderer, selectedCount uint) {
 
 	items := [][]string{{cursorStr}}
 	if common.Config.ShowPanelFooterInfo {
-		items = [][]string{{sortLabel, modeLabel, cursorStr}, {sortIcon, modeIcon, cursorStr}}
+		items = [][]string{{sortLabel, cursorStr}, {sortIcon, cursorStr}}
+	}
+	if flags := m.hiddenFlags(); flags != "" {
+		for i := range items {
+			items[i] = append([]string{flags}, items[i]...)
+		}
 	}
 	for _, it := range items {
 		r.SetBorderInfoItems(it...)
@@ -199,38 +205,35 @@ func (m *Model) renderFileEntries(r *rendering.Renderer) int {
 	return end - m.renderIndex
 }
 
-// hasStatusRow tells whether the last row of the panel shows the git status and the thumbnails
+// hasStatusRow tells whether the panel has a row with the git status and the thumbnails
 func (m *Model) hasStatusRow() bool {
 	return m.GitInfo != "" || m.Thumbnails != ThumbnailsNone
 }
 
-// Colors of the thumbnails state, and the room around the git status
+// Colors of the thumbnails state, and the room around the git status and the filter
 const (
 	statusGap           = 2
 	thumbsUpToDateColor = "#9ece6a"
 	thumbsOutdatedColor = "#ff9e64"
+	filterColor         = "#7dcfff"
 )
 
-// renderStatusRow pads the entries area and adds the row with the state of the thumbnails on the left
-// and the branch and git status on the right
-func (m *Model) renderStatusRow(r *rendering.Renderer, used int) {
-	if !m.hasStatusRow() {
-		return
-	}
-	for range max(m.PanelElementHeight()-used, 0) {
-		r.AddLines("")
-	}
-	width := m.GetContentWidth()
-	bg := common.FilePanelBGColor
-	style := lipgloss.NewStyle().Background(bg)
+// statusParts returns the thumbnails state for the left and the git status for the right of the status row
+func (m *Model) statusParts(width int) (string, string) {
+	style := lipgloss.NewStyle().Background(common.FilePanelBGColor)
 	left := ""
 	if m.Thumbnails != ThumbnailsNone {
 		mark, color := "✓", thumbsUpToDateColor
-		if m.Thumbnails == ThumbnailsOutdated {
+		switch m.Thumbnails {
+		case ThumbnailsOutdated:
 			mark, color = "↻", thumbsOutdatedColor
+		case ThumbnailsGenerating:
+			frame := int(time.Now().UnixMilli()/spinnerFrameDuration.Milliseconds()) % len(spinnerFrames)
+			mark, color = spinnerFrames[frame], thumbsOutdatedColor
+		case ThumbnailsNone, ThumbnailsUpToDate:
 		}
 		text := style.Render(" Thumbnails ")
-		if m.Thumbnails == ThumbnailsOutdated {
+		if m.Thumbnails != ThumbnailsUpToDate {
 			text = style.Foreground(lipgloss.Color(color)).Render(" Thumbnails ")
 		}
 		left = text + style.Foreground(lipgloss.Color(color)).Render(mark)
@@ -243,8 +246,78 @@ func (m *Model) renderStatusRow(r *rendering.Renderer, used int) {
 		colored := colorGitInfo(m.GitInfo, style)
 		right = ansi.Truncate(colored, max(width-ansi.StringWidth(left)-statusGap, 1), "...") + style.Render(" ")
 	}
-	pad := max(width-ansi.StringWidth(left)-ansi.StringWidth(right), 0)
-	r.AddLines(left + style.Render(strings.Repeat(" ", pad)) + right)
+	return left, right
+}
+
+// filterText is the filter as shown in the panel, cut to the width
+func (m *Model) filterText(width int) string {
+	style := lipgloss.NewStyle().Background(common.FilePanelBGColor).Foreground(lipgloss.Color(filterColor))
+	return style.Render(ansi.Truncate(" Filter: "+m.Filter+" ", max(width, 1), "..."))
+}
+
+// filterFitsStatusRow tells whether the filter fits between the thumbnails state and the git status
+func (m *Model) filterFitsStatusRow(width int) bool {
+	left, right := m.statusParts(width)
+	free := width - ansi.StringWidth(left) - ansi.StringWidth(right)
+	return ansi.StringWidth(m.filterText(width)) <= free
+}
+
+// statusRows is how many rows below the files the panel uses: the status row, and a row for the filter
+// when it does not fit into the status row
+func (m *Model) statusRows() int {
+	switch {
+	case m.Filter == "":
+		return b2i(m.hasStatusRow())
+	case !m.hasStatusRow():
+		return 1
+	case m.filterFitsStatusRow(m.GetContentWidth()):
+		return 1
+	default:
+		return 2 //nolint:mnd // the filter row and the status row
+	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// renderStatusRow pads the entries area and adds the rows below the files: the thumbnails state on the
+// left, the filter in the middle and the branch and git status on the right
+func (m *Model) renderStatusRow(r *rendering.Renderer, used int) {
+	rows := m.statusRows()
+	if rows == 0 {
+		return
+	}
+	for range max(m.PanelElementHeight()-used, 0) {
+		r.AddLines("")
+	}
+	width := m.GetContentWidth()
+	style := lipgloss.NewStyle().Background(common.FilePanelBGColor)
+	left, right := m.statusParts(width)
+	middle := ""
+	if m.Filter != "" {
+		middle = m.filterText(width)
+		if rows == 2 { //nolint:mnd // the filter has a row of its own
+			pad := max(width-ansi.StringWidth(middle), 0)
+			half := pad / 2 //nolint:mnd // centered
+			r.AddLines(style.Render(strings.Repeat(" ", half)) + middle +
+				style.Render(strings.Repeat(" ", pad-half)))
+			middle = ""
+		}
+	}
+	if !m.hasStatusRow() && middle == "" {
+		return
+	}
+	// The filter is centered in the row when there is room, otherwise in the space that is left
+	free := width - ansi.StringWidth(left) - ansi.StringWidth(right) - ansi.StringWidth(middle)
+	before := max((width-ansi.StringWidth(middle))/2-ansi.StringWidth(left), 0)
+	before = min(before, max(free, 0))
+	after := max(free-before, 0)
+	r.AddLines(left + style.Render(strings.Repeat(" ", before)) + middle +
+		style.Render(strings.Repeat(" ", after)) + right)
 }
 
 // colorGitInfo colors the parts of the git status: the branch, ahead and behind, the counts of staged,
@@ -270,17 +343,6 @@ func (m *Model) getSortInfo() (string, string) {
 		iconStr = icon.SortDesc
 	}
 	return sortmodel.SortOptionsShortStr[m.SortKind], iconStr
-}
-
-func (m *Model) getPanelModeInfo(selectedCount uint) (string, string) {
-	switch m.PanelMode {
-	case BrowserMode:
-		return "Browser", icon.Browser
-	case SelectMode:
-		return "Select" + icon.Space + fmt.Sprintf("(%d)", selectedCount), icon.Select
-	default:
-		return "", ""
-	}
 }
 
 func (m *Model) getCursorString() string {
@@ -370,4 +432,20 @@ func (m *Model) emptyText() string {
 		return common.FilePanelEmptyText
 	}
 	return common.FilePanelNoneText
+}
+
+// hiddenFlags returns D when dotfiles are hidden, and G or g when the items ignored by git are hidden or dimmed
+func (m *Model) hiddenFlags() string {
+	flags := ""
+	if m.DotFilesHidden {
+		flags += "D"
+	}
+	switch m.IgnoredMode {
+	case IgnoredHidden:
+		flags += "G"
+	case IgnoredDimmed:
+		flags += "g"
+	case IgnoredVisible:
+	}
+	return flags
 }

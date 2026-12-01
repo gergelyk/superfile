@@ -87,8 +87,10 @@ type ConfigType struct {
 	Editors   []string `toml:"editors"    comment:"\nExternal (GUI) editors for E / F4, used for text files that have no matching file type. Each entry is a command, optionally with arguments. Special entries: \"terminal\" (editor / $EDITOR) and \"default\" (system default application, always offered last)."`
 	// The table (map) for editor by file extension
 	// File types with their own editor lists
-	FileTypes map[string]FileTypeConfig `toml:"file_types" comment:"\nFile types with their own editor lists for E / F4. The first file type that has the extension is used."`
-	OpenWith  map[string]string         `toml:"open_with" comment:"\nCustom open commands by file extension."`
+	FileTypes        map[string]FileTypeConfig `toml:"file_types" comment:"\nFile types with their own editor lists for E / F4. The first file type that has the extension is used."`
+	DiffTool         string                    `toml:"diff_tool" comment:"\nExternal tool used by i and g D to compare 2 or 3 files or directories. It gets the paths as arguments (default: kdiff3)."`
+	DiffToolTerminal bool                      `toml:"diff_tool_terminal" comment:"\nSet to true when the diff tool runs in the terminal (for example vimdiff)."`
+	OpenWith         map[string]string         `toml:"open_with" comment:"\nCustom open commands by file extension."`
 
 	AutoCheckUpdate        bool   `toml:"auto_check_update"         comment:"\nAuto check for update"`
 	CdOnQuit               bool   `toml:"cd_on_quit"                comment:"\nCd on quit (For more details, please check out https://superfile.dev/configure/superfile-config/#cd_on_quit)"`
@@ -97,7 +99,7 @@ type ConfigType struct {
 	ShowPanelFooterInfo    bool   `toml:"show_panel_footer_info"    comment:"\nWhether to show additional footer info for file panel."`
 	DefaultDirectory       string `toml:"default_directory"         comment:"\nThe path of the first file panel when superfile is opened."`
 	FileSizeUseSI          bool   `toml:"file_size_use_si"          comment:"\nDisplay file sizes using powers of 1000 (kB, MB, GB) instead of powers of 1024 (KiB, MiB, GiB)."`
-	DefaultSortType        int    `toml:"default_sort_type"         comment:"\nDefault sort type (0: Name, 1: Size, 2: Date Modified, 3: Type, 4: Natural)."`
+	DefaultSortType        int    `toml:"default_sort_type"         comment:"\nDefault sort type (0: Name, 1: Size, 2: Date Modified, 3: Suffix, 4: Natural, 5: Date Created, 6: Size (apparent, with dirs), 7: Size (on disk), 8: Size (on disk, with dirs))."`
 	SortOrderReversed      bool   `toml:"sort_order_reversed"       comment:"\nDefault sort order (false: Ascending, true: Descending)."`
 	CaseSensitiveSort      bool   `toml:"case_sensitive_sort"       comment:"\nCase sensitive sort by name (capital \"B\" comes before \"a\" if true)."`
 	ShellCloseOnSuccess    bool   `toml:"shell_close_on_success"    comment:"\nWhether to close the shell on successful command execution."`
@@ -201,6 +203,11 @@ type HotkeysType struct {
 	GenerateProducts               []string `toml:"generate_products"`
 	GenerateThumbnails             []string `toml:"generate_thumbnails"`
 	OpenDocker                     []string `toml:"open_docker"`
+	DiffFiles                      []string `toml:"diff_files"`
+	DiffFilesTerminal              []string `toml:"diff_files_terminal"`
+	FilterPanel                    []string `toml:"filter_panel"`
+	ClearFilter                    []string `toml:"clear_filter"`
+	ToggleGitIgnored               []string `toml:"toggle_git_ignored"`
 	VerifyFile                     []string `toml:"verify_file"`
 
 	PinnedDirectory []string `toml:"pinned_directory"  comment:"other"`

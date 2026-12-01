@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -111,6 +112,17 @@ func (m *model) generateThumbnails() tea.Cmd {
 		m.showNotify("Nothing to generate", "No images (jpg, png, gif) were found", notify.NoAction)
 		return nil
 	}
+	if m.thumbsBusy == nil {
+		m.thumbsBusy = map[string]int{}
+	}
+	// One count per directory, makeThumbs reports each directory once
+	dirs := map[string]bool{}
+	for _, f := range images {
+		dirs[filepath.Dir(f)] = true
+	}
+	for d := range dirs {
+		m.thumbsBusy[d]++
+	}
 	return func() tea.Msg { return makeThumbs(images) }
 }
 
@@ -120,10 +132,19 @@ type ProductsDoneMsg struct {
 
 	title string
 	text  string
+	// thumbDirs are the directories whose thumbnails were generated
+	thumbDirs []string
 }
 
 // ApplyToModel shows the result
 func (msg ProductsDoneMsg) ApplyToModel(m *model) tea.Cmd {
+	for _, d := range msg.thumbDirs {
+		if m.thumbsBusy[d] <= 1 {
+			delete(m.thumbsBusy, d)
+		} else {
+			m.thumbsBusy[d]--
+		}
+	}
 	m.fileModel.UpdateFilePanelsIfNeeded(true)
 	m.invalidateGitInfo()
 	m.notifyModel = notify.New(true, msg.title, msg.text, notify.NoAction)
@@ -249,8 +270,9 @@ func makeThumbs(files []string) tea.Msg {
 		removed += thumbs.Clean(dir)
 	}
 	text := fmt.Sprintf("%d made, %d up to date, %d outdated removed", made, upToDate, removed)
+	thumbDirs := slices.Collect(maps.Keys(dirs))
 	if len(errs) == 0 {
-		return ProductsDoneMsg{title: "Thumbnails generated", text: text}
+		return ProductsDoneMsg{title: "Thumbnails generated", text: text, thumbDirs: thumbDirs}
 	}
 	lines := make([]string, 0, len(errs))
 	for _, e := range errs {
@@ -259,6 +281,8 @@ func makeThumbs(files []string) tea.Msg {
 	return ProductsDoneMsg{
 		title: "Thumbnails generated with errors",
 		text:  fmt.Sprintf("%s\n%d failed:\n%s", text, len(errs), formatLimited(lines)),
+
+		thumbDirs: thumbDirs,
 	}
 }
 

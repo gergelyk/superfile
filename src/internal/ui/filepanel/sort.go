@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/fvbommel/sortorder"
 
 	"github.com/yorukot/superfile/src/internal/common"
 	"github.com/yorukot/superfile/src/internal/remote"
+	"github.com/yorukot/superfile/src/internal/ui/metadata"
 	"github.com/yorukot/superfile/src/internal/ui/sortmodel"
 )
 
@@ -31,9 +33,19 @@ func getOrderingFunc(elements []Element, reversed bool, sortKind sortmodel.SortK
 	case sortmodel.SortBySize:
 		order = getSizeOrderingFunc(elements, reversed)
 	case sortmodel.SortByDate:
-		order = func(i, j int) bool {
+		order = filesAfterDirs(elements, func(i, j int) bool {
 			return elements[i].Info.ModTime().After(elements[j].Info.ModTime()) != reversed
-		}
+		})
+	case sortmodel.SortBySizeDirs:
+		order = getSizeWithDirsOrderingFunc(elements, reversed, false)
+	case sortmodel.SortBySizeDisk:
+		order = getSizeOnDiskOrderingFunc(elements, reversed)
+	case sortmodel.SortBySizeDiskDirs:
+		order = getSizeWithDirsOrderingFunc(elements, reversed, true)
+	case sortmodel.SortByDateCreated:
+		order = filesAfterDirs(elements, func(i, j int) bool {
+			return creationTime(elements[i]).After(creationTime(elements[j])) != reversed
+		})
 	case sortmodel.SortByType:
 		order = getTypeOrderingFunc(elements, reversed)
 	case sortmodel.SortByNatural:
@@ -52,6 +64,37 @@ func getOrderingFunc(elements []Element, reversed bool, sortKind sortmodel.SortK
 		}
 	}
 	return order
+}
+
+// filesAfterDirs keeps directories before files, whatever the order of the rest is
+func filesAfterDirs(elements []Element, order sliceOrderFunc) sliceOrderFunc {
+	return func(i, j int) bool {
+		if elements[i].Directory != elements[j].Directory {
+			return elements[i].Directory
+		}
+		return order(i, j)
+	}
+}
+
+// getSizeOnDiskOrderingFunc sorts files by the space they use, directories by name
+func getSizeOnDiskOrderingFunc(elements []Element, reversed bool) sliceOrderFunc {
+	return func(i, j int) bool {
+		if elements[i].Directory != elements[j].Directory {
+			return elements[i].Directory
+		}
+		if elements[i].Directory {
+			return strings.ToLower(elements[i].Name) < strings.ToLower(elements[j].Name) != reversed
+		}
+		return metadata.SizeOnDisk(elements[i].Info) < metadata.SizeOnDisk(elements[j].Info) != reversed
+	}
+}
+
+// creationTime is the birth time of the element, or its modification time when the file system has none
+func creationTime(e Element) time.Time {
+	if remote.IsPath(e.Location) {
+		return e.Info.ModTime()
+	}
+	return metadata.CreationTime(e.Location, e.Info)
 }
 
 func getSizeOrderingFunc(elements []Element, reversed bool) sliceOrderFunc {

@@ -175,6 +175,11 @@ After you install superfile, you can go [here](https://superfile.dev/getting-sta
 
 [**Click me to see the hotkey wiki**](https://superfile.dev/configure/custom-hotkeys/)
 
+## Optional tools
+
+- [difftastic](https://github.com/Wilfred/difftastic): used by `i` to compare 2 files in the terminal (`difft --display inline`). Without it, plain `diff` is used. `I` opens the configured diff tool.
+- [diffnav](https://github.com/dlvhdr/diffnav): used by `g d` to show `git diff`. Without it, plain `git diff` is shown. `g D` opens the diff in the configured diff tool.
+
 ## Notes
 
 We have an auto update functionality, that fetches superfile's latest released version from github (if last timestamp of last version check was less than 24 hours) and prints a prompt to user, if there is a newer version available.

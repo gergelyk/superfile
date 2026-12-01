@@ -12,7 +12,8 @@ import (
 func (m *Model) Render() string {
 	var sortOptionsContent strings.Builder
 	sortOptionsContent.WriteString(common.ModalTitleStyle.Render(" Sort Options") + "\n\n")
-	for i, option := range SortOptionsStr {
+	for i, kind := range sortMenuOrder {
+		option := SortOptionsStr[kind]
 		cursor := " "
 		if i == m.Cursor {
 			cursor = common.FilePanelCursorStyle.Render(icon.Cursor)

@@ -57,7 +57,7 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Focus on the processbar panel                  | `p`                                | `focus_on_process_bar`       |
 | Focus on the sidebar                           | `b`                                | `focus_on_sidebar`           |
 | Focus on the metadata panel                    | `m`                                | `focus_on_metadata`          |
-| Open the git dialog (`t` top dir, `b` switch branch, `B` new branch, `c`/`C` commit, `a`/`A` amend, `l` log, `p`/`P` push, `u` pull, `z` previous branch, `x`/`X` discard/clean) | `g` | `git_menu` |
+| Open the git dialog (`t` top dir, `b` switch branch, `B` new branch, `c`/`C` commit, `a`/`A` amend, `l` log, `d` diff in the terminal (`git diff` piped to [diffnav](https://github.com/dlvhdr/diffnav) if installed), `D` diff in the diff tool, `p`/`P` push, `u` pull, `z` previous branch, `x`/`X` discard/clean) | `g` | `git_menu` |
 | Focus on the clipboard pane (`c` copied, `x` cut there) | `c`                       | `focus_on_clipboard`         |
 
 ## Panel movement
@@ -110,6 +110,11 @@ Quit superfile and cd to current folder "cd_quit" requires the same setup as ["c
 | Show a property (file type, permissions, dates, ...) of the items in a column | `\` | `choose_column_property` (normal mode) |
 | Generate a .md5 file or GPG signatures (.asc) of the selected files | `ctrl+g` | `generate_products` (normal mode) |
 | Generate thumbnails (.thumbs) of the selected images, or of all images in the directory if none are selected | `ctrl+t` | `generate_thumbnails` (normal mode) |
+| Compare 2 or 3 selected files or directories (in one or several panels) with the external diff tool (`diff_tool`, default kdiff3) | `I` | `diff_files` (normal mode) |
+| Compare 2 selected files in the terminal (`difft --display inline` if [difftastic](https://github.com/Wilfred/difftastic) is installed, otherwise `diff`) | `i` | `diff_files_terminal` (normal mode) |
+| Filter the focused panel: only files matching glob patterns separated by `\|` are shown, directories always stay (case insensitive, for example `*.go\|*.md`) | `o` | `filter_panel` (normal mode) |
+| Remove the filter of the focused panel | `O` | `clear_filter` (normal mode) |
+| Switch the items ignored by git (`.gitignore`) in the focused panel between visible, dimmed and hidden. The panel footer shows `D` when dotfiles are hidden and `G` when ignored items are hidden (`g` when dimmed) | `ctrl+o` | `toggle_git_ignored` (normal mode) |
 | Verify the .asc signature or the .md5 checksums under the cursor | `G` | `verify_file` (normal mode) |
 | Browse the files of a running Docker container, in a new panel that can be bookmarked | `d` | `open_docker` (normal mode) |
 | Open current directory with default editor | `alt+e` | `open_current_directory_with_editor` (normal mode) |

@@ -402,6 +402,31 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: normalType,
 		},
 		{
+			hotkey:         common.Hotkeys.DiffFiles,
+			description:    "Compare 2 or 3 selected files or directories (in one or several panels) with the diff tool",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.DiffFilesTerminal,
+			description:    "Compare 2 selected files in the terminal (difftastic if installed, otherwise diff)",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.FilterPanel,
+			description:    "Show only the files matching glob patterns separated by | (directories always stay)",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.ToggleGitIgnored,
+			description:    "Switch the items ignored by git (.gitignore) in the focused panel between visible, dimmed and hidden",
+			hotkeyWorkType: normalType,
+		},
+		{
+			hotkey:         common.Hotkeys.ClearFilter,
+			description:    "Remove the filter of the focused panel",
+			hotkeyWorkType: normalType,
+		},
+		{
 			hotkey:         common.Hotkeys.VerifyFile,
 			description:    "Verify the GPG signature (.asc) or the checksums (.md5) under the cursor",
 			hotkeyWorkType: normalType,

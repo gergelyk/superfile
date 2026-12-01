@@ -223,7 +223,7 @@ func DirSize(path string) int64 {
 		if err != nil {
 			slog.Error("Dir size function error", "error", err)
 		}
-		if !entry.IsDir() {
+		if entry != nil && !entry.IsDir() {
 			info, infoErr := entry.Info()
 			if infoErr == nil {
 				size += info.Size()

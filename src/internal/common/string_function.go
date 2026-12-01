@@ -79,6 +79,76 @@ func TruncateMiddleText(text string, maxChars int, tails string) string {
 	return truncatedText
 }
 
+const ignoredDimMix = 0.7
+
+// dimToward moves the color most of the way to the background, for the items that git ignores
+func dimToward(fg, bg color.Color) color.Color {
+	if bg == nil {
+		return fg
+	}
+	if _, none := fg.(lipgloss.NoColor); none || fg == nil {
+		fg = lipgloss.Color(Theme.FilePanelFG)
+	}
+	return blendColors(fg, bg, ignoredDimMix)
+}
+
+// DirKind tells what a directory contains, which changes its icon
+type DirKind int
+
+const (
+	DirKindNone DirKind = iota
+	// DirKindRepo is a directory with .git
+	DirKindRepo
+)
+
+const (
+	vividSaturation = 0.55
+	vividMinLight   = 0.5
+	vividMaxLight   = 0.6
+)
+
+// vividColor returns the color with a moderate saturation and a medium lightness
+func vividColor(hex string) string {
+	r, g, b, _ := lipgloss.Color(hex).RGBA()
+	rf, gf, bf := float64(r)/0xffff, float64(g)/0xffff, float64(b)/0xffff //nolint:mnd // 16 bit channel
+	maxC, minC := max(rf, gf, bf), min(rf, gf, bf)
+	light := min(max((maxC+minC)/2, vividMinLight), vividMaxLight) //nolint:mnd // lightness
+	var hue float64
+	if d := maxC - minC; d > 0 {
+		switch maxC {
+		case rf:
+			hue = math.Mod((gf-bf)/d, 6) //nolint:mnd // hue sectors
+		case gf:
+			hue = (bf-rf)/d + 2 //nolint:mnd // hue sectors
+		default:
+			hue = (rf-gf)/d + 4 //nolint:mnd // hue sectors
+		}
+		if hue < 0 {
+			hue += 6
+		}
+	}
+	chroma := (1 - math.Abs(2*light-1)) * vividSaturation
+	x := chroma * (1 - math.Abs(math.Mod(hue, 2)-1)) //nolint:mnd // HSL formula
+	var r1, g1, b1 float64
+	switch int(hue) {
+	case 0:
+		r1, g1, b1 = chroma, x, 0
+	case 1:
+		r1, g1, b1 = x, chroma, 0
+	case 2: //nolint:mnd // hue sectors
+		r1, g1, b1 = 0, chroma, x
+	case 3: //nolint:mnd // hue sectors
+		r1, g1, b1 = 0, x, chroma
+	case 4: //nolint:mnd // hue sectors
+		r1, g1, b1 = x, 0, chroma
+	default:
+		r1, g1, b1 = chroma, 0, x
+	}
+	m := light - chroma/2                                                //nolint:mnd // HSL formula
+	to8 := func(v float64) int { return int(math.Round((v + m) * 255)) } //nolint:mnd // 8 bit channel
+	return fmt.Sprintf("#%02x%02x%02x", to8(r1), to8(g1), to8(b1))
+}
+
 func FilePanelItemRenderWithIcon(
 	name string,
 	width int,
@@ -88,16 +158,27 @@ func FilePanelItemRenderWithIcon(
 	extWidth int,
 	stemWidth int,
 	linkTarget string,
-	isRepo bool,
+	kind DirKind,
+	dimmed bool,
 ) string {
 	isLink := mode&os.ModeSymlink != 0
 	style := GetElementIcon(name, mode.IsDir(), isLink, Config.Nerdfont)
-	if isRepo && Config.Nerdfont && mode.IsDir() && !isLink {
-		// The icon of the .git directory, in the color of the other directories
-		style.Icon = icon.Folders[".git"].Icon
+	if Config.Nerdfont && mode.IsDir() && !isLink {
+		switch kind {
+		case DirKindRepo:
+			// A brighter color than the other directories
+			style.Icon = icon.GitRepoIcon
+			style.Color = vividColor(style.Color)
+		case DirKindNone:
+		}
 	}
 	iconData := style.Icon + "  "
 	nameStyle := FileNameStyle(mode, isSelected)
+	iconStyle := StringColorRender(lipgloss.Color(style.Color), bgColor).Background(bgColor)
+	if dimmed {
+		nameStyle = nameStyle.Foreground(dimToward(nameStyle.GetForeground(), bgColor))
+		iconStyle = iconStyle.Foreground(dimToward(lipgloss.Color(style.Color), bgColor))
+	}
 	suffixColumn := RenderSuffixColumn(name, nameStyle, bgColor, mode, extWidth)
 	if ansi.StringWidth(suffixColumn)+ansi.StringWidth(iconData) >= width {
 		suffixColumn = ""
@@ -112,8 +193,7 @@ func FilePanelItemRenderWithIcon(
 	if linkTarget != "" {
 		renderedName = renderSymlinkName(name, linkTarget, filenameWidth, nameStyle, bgColor, mode)
 	}
-	return suffixColumn + StringColorRender(lipgloss.Color(style.Color), bgColor).
-		Background(bgColor).Render(iconData) + renderedName
+	return suffixColumn + iconStyle.Render(iconData) + renderedName
 }
 
 // renderSymlinkName renders the name of a symlink followed by a dimmed "-> target", if there is room for it

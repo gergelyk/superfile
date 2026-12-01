@@ -58,6 +58,9 @@ func (m *model) refreshThumbInfo() tea.Cmd {
 		}
 		e, known := m.thumbInfos[p.Location]
 		p.Thumbnails = e.state
+		if m.thumbsBusy[p.Location] > 0 {
+			p.Thumbnails = filepanel.ThumbnailsGenerating
+		}
 		if e.loading || (known && time.Since(e.fetched) < thumbInfoRefresh) {
 			continue
 		}

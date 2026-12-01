@@ -34,6 +34,10 @@ The editor your files will be opened with (Leave blank to use the EDITOR environ
 
 The editor your directories will be opened with (Leave blank to use defaults : `vi` - Linux, `open` - macOS, `explorer` - Windows).
 
+- ###### diff_tool
+
+External tool used by `i` and `g D` to compare 2 or 3 files or directories. It is called with the paths as arguments. Default: `kdiff3`. Set `diff_tool_terminal = true` for tools that run in the terminal, such as `vimdiff`.
+
 - ###### editors
 
 External (GUI) editors used by `E` / `F4` (and the file viewer, `F3`) for textual files that match no file type. Each entry is a command, optionally with arguments. Special entries: `terminal` (the `editor` setting or the EDITOR environment variable) and `default` (system default application, always offered last). Editors that are not installed are skipped. If more than one remains, a dialog lets you pick. Default: `['code']`.
@@ -166,9 +170,17 @@ File panel sorting type. Directories will always be displayed at the top.
 
 `2` => Date Modified
 
-`3` => Type
+`3` => Suffix
 
 `4` => Natural
+
+`5` => Date Created
+
+`6` => Size (apparent, with dirs), shown as `SizeA+` (sizes of directories are counted in the background)
+
+`7` => Size (on disk), shown as `SizeD`
+
+`8` => Size (on disk, with dirs), shown as `SizeD+`
 
 - ###### sort_order_reversed
 

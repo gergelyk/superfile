@@ -139,8 +139,8 @@ func TestReturnDirElement(t *testing.T) {
 			dotFiles: false,
 			sortKind: sortmodel.SortByDate,
 			reversed: false,
-			expectedElemNames: []string{"dirNatural", "1.json", "file2.txt", "abc",
-				"xyz.json", "file1.txt", "aBcD", "dir1", "dir2"},
+			expectedElemNames: []string{"dirNatural", "dir1", "dir2", "1.json", "file2.txt", "abc",
+				"xyz.json", "file1.txt", "aBcD"},
 		},
 		{
 			name:     "Sort by Type",

@@ -57,11 +57,20 @@ func (m *Model) renderFileName(indexElement int, columnWidth int) string {
 		extWidth,
 		stemWidth,
 		linkTarget,
-		elem.Directory && m.GitRepos[elem.Name],
+		m.dirKind(elem),
+		elem.Ignored,
 	)
 	return common.FilePanelCursorStyle.Background(m.rowBG(indexElement)).
 		Render(cursor+" ") +
 		selectBox + gitMark + renderedName
+}
+
+// dirKind returns what the directory contains, files have none
+func (m *Model) dirKind(elem Element) common.DirKind {
+	if !elem.Directory {
+		return common.DirKindNone
+	}
+	return m.SpecialDirs[elem.Name]
 }
 
 // gitMarkWidth is the room of the git status mark, which is only there inside of a repository

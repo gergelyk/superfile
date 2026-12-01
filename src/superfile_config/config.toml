@@ -24,6 +24,12 @@ editors = ['code']
 # 
 dir_editor = ""
 
+#-- Diff tool
+# Used by i and g D to compare 2 or 3 files or directories
+diff_tool = 'kdiff3'
+# Set to true for tools that run in the terminal (for example vimdiff)
+diff_tool_terminal = false
+
 #-- Auto check for update
 auto_check_update = true
 
@@ -57,7 +63,7 @@ default_directory = "."
 file_size_use_si = false
 
 #-- Default File Sort Type
-# (0: Name, 1: Size, 2: Date Modified, 3: Type, 4: Natural).
+# (0: Name, 1: Size, 2: Date Modified, 3: Suffix, 4: Natural, 5: Date Created, 6: Size (apparent, with dirs), 7: Size (on disk), 8: Size (on disk, with dirs)).
 # Natural sort treats numeric sequences as numbers (e.g., file2 before file10).
 default_sort_type = 0
 

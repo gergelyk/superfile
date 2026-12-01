@@ -1,11 +1,13 @@
 package sortmodel
 
+import "slices"
+
 func (m *Model) IsOpen() bool {
 	return m.open
 }
 
 func (m *Model) Open(curSortKind SortKind) {
-	m.Cursor = int(curSortKind)
+	m.Cursor = max(slices.Index(sortMenuOrder, curSortKind), 0)
 	m.open = true
 }
 
@@ -15,5 +17,5 @@ func (m *Model) Close() {
 }
 
 func (m *Model) GetSelectedKind() SortKind {
-	return SortKind(m.Cursor)
+	return sortMenuOrder[m.Cursor]
 }

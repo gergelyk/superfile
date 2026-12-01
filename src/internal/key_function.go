@@ -246,6 +246,24 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 	case slices.Contains(common.Hotkeys.OpenDocker, msg):
 		m.openDockerPicker()
 
+	case slices.Contains(common.Hotkeys.DiffFiles, msg):
+		return m.diffSelected()
+
+	case slices.Contains(common.Hotkeys.FilterPanel, msg):
+		m.openFilterInput()
+
+	case slices.Contains(common.Hotkeys.ToggleGitIgnored, msg):
+		panel := m.getFocusedFilePanel()
+		panel.NextIgnoredMode()
+		m.fileModel.UpdateFilePanelsIfNeeded(true)
+
+	case slices.Contains(common.Hotkeys.ClearFilter, msg):
+		m.getFocusedFilePanel().SetFilter("")
+		m.fileModel.UpdateFilePanelsIfNeeded(true)
+
+	case slices.Contains(common.Hotkeys.DiffFilesTerminal, msg):
+		return m.diffSelectedTerminal()
+
 	case slices.Contains(common.Hotkeys.VerifyFile, msg):
 		return m.verifyFocused()
 
@@ -469,6 +487,10 @@ func (m *model) typingModalOpenKey(msg string) tea.Cmd {
 		}
 		if m.typingModal.git != nil {
 			return m.confirmGitInput()
+		}
+		if m.typingModal.filter {
+			m.confirmFilterInput()
+			return nil
 		}
 		if m.typingModal.md5Sources != nil {
 			return m.confirmMD5Name()

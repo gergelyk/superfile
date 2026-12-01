@@ -83,8 +83,8 @@ func ValidateConfig(c *ConfigType) error {
 		}
 	}
 
-	if c.DefaultSortType < 0 || c.DefaultSortType > 4 {
-		return errors.New(LoadConfigError("default_sort_type", "Default sort type must be between 0 and 4."))
+	if c.DefaultSortType < 0 || c.DefaultSortType > 8 {
+		return errors.New(LoadConfigError("default_sort_type", "Default sort type must be between 0 and 6."))
 	}
 
 	if c.FilePanelNamePercent < FileNameRatioMin || c.FilePanelNamePercent > FileNameRatioMax {

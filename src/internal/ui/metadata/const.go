@@ -21,10 +21,10 @@ const keySize = "Size"
 
 // Size properties of the file panel column. Plain ones leave directories empty, the others total up their content.
 const (
-	propActualSize    = "Actual size"
-	propDiskSize      = "Size on disk"
-	propActualSizeAll = "Actual size (including dirs)"
-	propDiskSizeAll   = "Size on disk (including dirs)"
+	propActualSize    = "Size (apparent)"
+	propDiskSize      = "Size (on disk)"
+	propActualSizeAll = "Size (apparent, with dirs)"
+	propDiskSizeAll   = "Size (on disk, with dirs)"
 )
 
 const keySelectedSize = "Selected Size"

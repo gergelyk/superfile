@@ -56,7 +56,7 @@ func TestGetElementIcon(t *testing.T) {
 			isDir:    true,
 			isLink:   false,
 			nerdFont: true,
-			expected: icon.Folders[".git"],
+			expected: icon.Folders["folder"],
 		},
 		{
 			name:     "package.json file",

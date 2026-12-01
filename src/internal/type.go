@@ -57,6 +57,10 @@ const (
 // new model in each tea update.
 type model struct {
 	spinnerTicking bool
+	// dirSizeVersion is the last version of the counted directory sizes that the panels were updated for
+	dirSizeVersion uint64
+	// thumbsBusy counts the running thumbnail generations by directory
+	thumbsBusy map[string]int
 
 	// Main Panels
 	fileModel       filemodel.Model
@@ -156,6 +160,8 @@ type typingModal struct {
 	pinLocation string
 	// git is set when the modal asks for a git branch name or commit message
 	git *gitOp
+	// filter is set when the modal asks for the filter of the focused panel
+	filter bool
 	// The name up to nameSelectEnd (runes) is selected, typing replaces it
 	nameSelected  bool
 	nameSelectEnd int

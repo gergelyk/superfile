@@ -96,6 +96,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Cannot do it like processbar messages
 	case spinnerTickMsg:
 		m.spinnerTicking = false
+		if v := filepanel.DirSizeVersion(); v != m.dirSizeVersion {
+			m.dirSizeVersion = v
+			m.fileModel.UpdateFilePanelsIfNeeded(true)
+		}
 	case PropertiesReadyMsg:
 		// A column property is ready. The view is rendered again after every update.
 	case remote.UpdatedMsg:
@@ -946,7 +950,9 @@ const spinnerTickInterval = 100 * time.Millisecond
 
 // spinnerCmd keeps the UI redrawing while something loads in the background
 func (m *model) spinnerCmd() tea.Cmd {
-	if m.spinnerTicking || (!remote.AnyLoading() && !m.processBarModel.HasRunningProcesses()) {
+	if m.spinnerTicking ||
+		(!remote.AnyLoading() && !m.processBarModel.HasRunningProcesses() && len(m.thumbsBusy) == 0 &&
+			!filepanel.DirSizesBusy() && filepanel.DirSizeVersion() == m.dirSizeVersion) {
 		return nil
 	}
 	m.spinnerTicking = true

@@ -49,6 +49,8 @@ const gitMenuText = ` t   go to the top directory (where .git is)
  p   push
  P   push --force-with-lease
  l   log (enter checks out the commit)
+ d   git diff piped to diffnav (plain git diff without diffnav)
+ D   diff of the selected items, or of the whole repository, in the diff tool
  u   pull (not with uncommitted changes)
  z   switch back to the previous branch
  x   discard changes (checkout -- .)
@@ -130,7 +132,7 @@ type gitStaging struct {
 type gitInfoEntry struct {
 	text    string
 	marks   map[string]filepanel.GitMark
-	repos   map[string]bool
+	repos   map[string]common.DirKind
 	fetched time.Time
 	loading bool
 }
@@ -279,7 +281,7 @@ type gitInfoMsg struct {
 	dir   string
 	text  string
 	marks map[string]filepanel.GitMark
-	repos map[string]bool
+	repos map[string]common.DirKind
 }
 
 func (msg gitInfoMsg) ApplyToModel(m *model) tea.Cmd {
@@ -299,17 +301,17 @@ func gitInfoCmd(reqID int, dir string) tea.Cmd {
 			}
 		}
 		return gitInfoMsg{BaseMessage: BaseMessage{reqID: reqID}, dir: dir, text: text, marks: marks,
-			repos: gitSubRepos(dir)}
+			repos: specialSubDirs(dir)}
 	}
 }
 
-// gitSubRepos returns the names of the subdirectories of dir that contain .git
-func gitSubRepos(dir string) map[string]bool {
+// specialSubDirs returns the subdirectories of dir that contain .git
+func specialSubDirs(dir string) map[string]common.DirKind {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
-	repos := map[string]bool{}
+	repos := map[string]common.DirKind{}
 	for i, e := range entries {
 		if i >= maxGitRepoScan {
 			break
@@ -318,7 +320,7 @@ func gitSubRepos(dir string) map[string]bool {
 			continue
 		}
 		if _, statErr := os.Stat(filepath.Join(dir, e.Name(), ".git")); statErr == nil {
-			repos[e.Name()] = true
+			repos[e.Name()] = common.DirKindRepo
 		}
 	}
 	return repos
@@ -385,11 +387,11 @@ func (m *model) refreshGitInfo() tea.Cmd {
 	for i := range m.fileModel.FilePanels {
 		p := &m.fileModel.FilePanels[i]
 		if !gitUsable(p.Location) {
-			p.GitInfo, p.GitMarks, p.GitRepos, p.Thumbnails = "", nil, nil, filepanel.ThumbnailsNone
+			p.GitInfo, p.GitMarks, p.SpecialDirs, p.Thumbnails = "", nil, nil, filepanel.ThumbnailsNone
 			continue
 		}
 		e, known := m.gitInfos[p.Location]
-		p.GitInfo, p.GitMarks, p.GitRepos = e.text, e.marks, e.repos
+		p.GitInfo, p.GitMarks, p.SpecialDirs = e.text, e.marks, e.repos
 		if e.loading || (known && time.Since(e.fetched) < gitInfoRefresh) {
 			continue
 		}
@@ -449,6 +451,15 @@ func (m *model) askGitDestructive(dir, key string) {
 	}
 }
 
+// gitDiffKey closes the git dialog and shows the diff in the terminal (d) or in the diff tool (D)
+func (m *model) gitDiffKey(dir, key string) tea.Cmd {
+	m.notifyModel.Close()
+	if key == "d" {
+		return m.gitDiffTerminalCmd(dir)
+	}
+	return m.gitDiffCmd(dir)
+}
+
 // gitChoiceKey handles the keys of the git dialog
 func (m *model) gitChoiceKey(msg string) tea.Cmd {
 	dir := m.gitDir
@@ -461,6 +472,8 @@ func (m *model) gitChoiceKey(msg string) tea.Cmd {
 		cmd = m.gitBranchesCmd(dir)
 	case "l":
 		cmd = m.gitLogCmd(dir)
+	case "d", "D":
+		return m.gitDiffKey(dir, msg)
 	case "z":
 		cmd = m.gitResultCmd("Switched to the previous branch", dir, "switch", "-")
 	case "B":

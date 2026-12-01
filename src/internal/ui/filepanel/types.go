@@ -26,8 +26,14 @@ type Model struct {
 	GitInfo string
 	// GitMarks are the git status marks of the items by name, nil outside of a repository
 	GitMarks map[string]GitMark
-	// GitRepos are the names of the subdirectories that contain .git
-	GitRepos map[string]bool
+	// SpecialDirs tells by name which subdirectories contain .git
+	SpecialDirs map[string]common.DirKind
+	// Filter is a list of glob patterns separated by |, only files matching one of them are shown
+	Filter string
+	// IgnoredMode tells how the items that git ignores (.gitignore) are shown
+	IgnoredMode IgnoredMode
+	// DotFilesHidden tells whether the last update left out the items that start with a dot
+	DotFilesHidden bool
 	// Thumbnails tells the state of the .thumbs directory, shown in the bottom right corner
 	Thumbnails ThumbnailState
 	Location   string
@@ -74,6 +80,15 @@ type directoryRecord struct {
 }
 
 // Element within a file panel
+// IgnoredMode is how the items ignored by git are shown
+type IgnoredMode int
+
+const (
+	IgnoredVisible IgnoredMode = iota
+	IgnoredDimmed
+	IgnoredHidden
+)
+
 // ThumbnailState is the state of the thumbnails of the directory
 type ThumbnailState int
 
@@ -81,6 +96,7 @@ const (
 	ThumbnailsNone ThumbnailState = iota
 	ThumbnailsUpToDate
 	ThumbnailsOutdated
+	ThumbnailsGenerating
 )
 
 // GitMark is the status character of an item and its color
@@ -94,6 +110,8 @@ type Element struct {
 	Location  string
 	Directory bool
 	Info      os.FileInfo
+	// Ignored is set for the items that git ignores, when the panel shows them dimmed
+	Ignored bool
 }
 
 // Type representing the mode of the panel

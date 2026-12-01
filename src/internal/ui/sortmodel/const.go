@@ -1,6 +1,6 @@
 package sortmodel
 
 const (
-	sortOptionsDefaultWidth  = 20
+	sortOptionsWidthPadding  = 7
 	sortOptionsDefaultHeight = 4
 )
