@@ -136,6 +136,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.ToggleTerminalLarge,
+			description:    "Toggle the built-in terminal, maximized",
+			hotkeyWorkType: globalType,
+		},
+		{
 			hotkey:         common.Hotkeys.NextFilePanel,
 			description:    "Next panel",
 			hotkeyWorkType: globalType,

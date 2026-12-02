@@ -37,8 +37,36 @@ auto_check_update = true
 # Shell (with arguments) run in the built-in terminal, which is toggled with the
 # toggle_terminal hotkey. Empty means the SHELL environment variable, or sh.
 terminal_shell = ""
-# How often (in seconds) the directory of the shell is checked, to make the file
-# panel follow it. 0 turns the periodic check off, it is still checked after Enter.
+# When true, superfile types a cd into the shell to follow the file panel: at the start
+# of the shell and when the terminal is opened in another directory. When false,
+# superfile never changes the directory of the shell.
+terminal_cd_shell = true
+
+# When true, the directory of the shell is checked after every command (Enter) and the
+# file panel follows it.
+terminal_follow_on_enter = true
+
+# When true, the directory of the shell is checked periodically and the file panel
+# follows it.
+terminal_follow_on_timer = true
+
+# When true, the file panel and the shell are linked through named pipes that the shell
+# makes. The shell reports its pid (JSON with a "pid" field, ended with a newline) in the
+# pipe that replaces {SPF_SHELL_DETAILS} in terminal_shell. Without that placeholder the
+# pid of the started process is used.
+shell_integration = false
+
+# Pipe where superfile writes the directory of the file panel (one path per line), at the
+# start of the shell and whenever the directory of the panel changes.
+# {SHELL_PID} is replaced with the pid of the shell. A relative path is in the temporary
+# directory. Empty turns it off.
+shell_cd_inp = ""
+
+# Pipe where the shell writes its directory (one path per line), the file panel goes there.
+# Same rules as shell_cd_inp.
+shell_cd_out = ""
+
+# How often (in seconds) the periodic check runs. 0 turns it off.
 terminal_cwd_poll_seconds = 1
 
 # When true, a cd to the directory of the active file panel is typed into the shell

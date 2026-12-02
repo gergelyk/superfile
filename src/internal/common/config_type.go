@@ -96,6 +96,12 @@ type ConfigType struct {
 	TerminalShell          string `toml:"terminal_shell"            comment:"\nShell (with arguments) run in the built-in terminal. Empty means the SHELL environment variable, or sh."`
 	TerminalCdCommand      string `toml:"terminal_cd_command"       comment:"\nCommand typed into the shell to change its directory, {path} is replaced with the quoted directory. A leading space keeps the command out of the history in most shells."`
 	TerminalCdOnOpen       bool   `toml:"terminal_cd_on_open"       comment:"\nWhen true, a cd to the directory of the active file panel is typed into the shell every time the built-in terminal is opened."`
+	TerminalCdShell        bool   `toml:"terminal_cd_shell"         comment:"\nWhen true, superfile types a cd into the shell of the built-in terminal to follow the file panel: at the start of the shell and when the terminal is opened in another directory. When false, superfile never changes the directory of the shell."`
+	TerminalFollowOnEnter  bool   `toml:"terminal_follow_on_enter"  comment:"\nWhen true, the directory of the shell is checked after every command (Enter) and the file panel follows it."`
+	TerminalFollowOnTimer  bool   `toml:"terminal_follow_on_timer"  comment:"\nWhen true, the directory of the shell is checked periodically (see terminal_cwd_poll_seconds) and the file panel follows it."`
+	ShellIntegration       bool   `toml:"shell_integration"         comment:"\nWhen true, the file panel and the shell of the built-in terminal are linked through named pipes that the shell makes. The shell reports its pid in the pipe that replaces {SPF_SHELL_DETAILS} in terminal_shell."`
+	ShellCdInp             string `toml:"shell_cd_inp"              comment:"\nPipe where superfile writes the directory of the file panel, one path per line. {SHELL_PID} is replaced with the pid of the shell. A relative path is in the temporary directory. Empty turns it off."`
+	ShellCdOut             string `toml:"shell_cd_out"              comment:"\nPipe where the shell writes its directory, one path per line, and the file panel goes there. {SHELL_PID} is replaced with the pid of the shell. A relative path is in the temporary directory. Empty turns it off."`
 	TerminalCwdPollSeconds int    `toml:"terminal_cwd_poll_seconds" comment:"\nHow often (in seconds) the directory of the shell in the built-in terminal is checked, to follow it in the file panel. 0 turns the periodic check off, the directory is still checked after Enter."`
 	CdOnQuit               bool   `toml:"cd_on_quit"                comment:"\nCd on quit (For more details, please check out https://superfile.dev/configure/superfile-config/#cd_on_quit)"`
 	DefaultOpenFilePreview bool   `toml:"default_open_file_preview" comment:"\nWhether to open file preview automatically every time superfile is opened."`
@@ -231,8 +237,9 @@ type HotkeysType struct {
 
 	CopyPath []string `toml:"copy_path"`
 
-	ToggleFooter   []string `toml:"toggle_footer"`
-	ToggleTerminal []string `toml:"toggle_terminal"`
+	ToggleFooter        []string `toml:"toggle_footer"`
+	ToggleTerminal      []string `toml:"toggle_terminal"`
+	ToggleTerminalLarge []string `toml:"toggle_terminal_large"`
 
 	ConfirmTyping []string `toml:"confirm_typing" comment:"=================================================================================================\nTyping hotkeys (can conflict with all hotkeys)"`
 	CancelTyping  []string `toml:"cancel_typing"`

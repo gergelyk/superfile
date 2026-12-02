@@ -50,6 +50,8 @@
 - [Tutorial](#tutorial)
 - [Plugins](#plugins)
 - [Themes](#themes)
+- [Features added by this fork](#features-added-by-this-fork)
+- [Shell integration](#shell-integration)
 - [Hotkeys](#hotkeys)
 - [Notes](#notes)
 - [Troubleshooting](#troubleshooting)
@@ -168,6 +170,80 @@ After you install superfile, you can go [here](https://superfile.dev/getting-sta
 ## Themes
 
 [Click me to the theme wiki](https://superfile.dev/configure/custom-theme/)
+
+## Features added by this fork
+
+This fork ([gergelyk/superfile](https://github.com/gergelyk/superfile)) adds the following on top of [yorukot/superfile](https://github.com/yorukot/superfile). Hotkeys are listed in the [hotkey list](website/src/content/docs/list/hotkey-list.mdx), `F1` shows them on a keyboard map.
+
+**Remote locations**
+
+- SFTP (SSH), WebDAV and Docker containers browsed as normal panels, cached and non-blocking, usable in many panels at once
+- Remote dialog, bookmarks pane with sections and shortcuts, remote shell commands, previews of remote files
+
+**Archives and files**
+
+- Browse zip, tar, tar.gz, tgz and 7z archives without unpacking: delete, rename, add, extract, create folders
+- Archive dialog (zip, tar, tgz, 7z, level, password), extract, backups and restore (`name.bXY`)
+- SQLite files open like folders (read-only, paged tables, foreign key links), CSV/TSV viewer
+- Restore from the trash, EXIF dialog with GPS links (Google Maps, mapy.com)
+- Multi-item symlinks, `.md5` checksums and `.asc` signatures with verification, `.thumbs` thumbnails
+- Copy path menu (absolute, names, git-relative, `zip://`, `tgz://`, `tar://`, `7z://`, `sqlite://` schemes)
+
+**Rename**
+
+- Rename dialog with a live preview: change case (snake, Pascal, UPPER, kebab, flat, Natural, Pascal_Snake), numbers or a regular expression
+
+**Panels and navigation**
+
+- Go to panel N with `1`-`9`, `0`; `Shift+N` moves or copies the items to panel N
+- New panel next to the focused one, split panel, `=` syncs the other panels
+- Optional parent directory item, remembered cursor position, session restore (`-C`/`--no-cd` to skip)
+- Glob filter per panel, three-state `.gitignore` mode, more sort kinds (date created, suffix, sizes on disk), configurable property column
+- File type colors, dimmed suffixes in several layouts, symlink targets, free space in the title, richer metadata (permissions, attributes, size on disk)
+
+**Git**
+
+- Git dialog: branches (with search), create branch, commit and amend with staging, push, pull, checkout, clean, log browser
+- Status marks in file rows, branch and status in the panel, repository icon
+- `g d` runs `git diff` (diffnav if available), `i` / `I` compare files with difftastic or the configured diff tool
+
+**Viewer and terminal**
+
+- Browser viewer for text, images, PDF (with minimap), Markdown, CSV, Excalidraw, Mermaid and draw.io, with editing, navigation and a code outline
+- Local HTML server for HTML files, keyboard map (`F1`)
+- Built-in terminal in the footer (`` ` ``) or maximized (`~`), for local, SSH and Docker locations, one shell per panel (see below)
+
+**Footer, previews and misc**
+
+- Footer panes (clipboard, metadata, processes) opened and closed with `c`, `m`, `p`
+- Async thumbnails with a spinner, Kitty image preview, WebDAV text and JPEG previews
+- External editor picker, all temporary files and directories removed on exit
+- Hotkey rules in [AGENTS.md](AGENTS.md), missing hotkeys keep their defaults
+
+## Shell integration
+
+The built-in terminal runs a shell for every file panel and keeps it running while hidden. The file panel and the shell can follow each other's directory. All options are in the superfile config (`config.toml`), see the [config wiki](https://superfile.dev/configure/superfile-config/).
+
+| Option | Default | Meaning |
+| ------ | ------- | ------- |
+| `terminal_shell` | `""` | Shell with arguments. Empty means `$SHELL`, or `sh`. May contain `{SPF_SHELL_DETAILS}` (see `shell_integration`) |
+| `terminal_cd_shell` | `true` | Type a `cd` into the shell to follow the panel: at the start of the shell and when the terminal opens in another directory. When `false`, the shell is never changed |
+| `terminal_cd_on_open` | `false` | Type a `cd` every time the terminal is opened |
+| `terminal_cd_command` | `"cd {path}"` | Command typed to change the directory, `{path}` is the quoted directory. A leading space keeps it out of the history in most shells |
+| `terminal_follow_on_enter` | `true` | Check the directory of the shell after every command (`Enter`), the panel follows it |
+| `terminal_follow_on_timer` | `true` | Check the directory of the shell periodically, the panel follows it |
+| `terminal_cwd_poll_seconds` | `1` | Period of that check, `0` turns it off |
+| `shell_integration` | `false` | Link the panel and the shell through named pipes made by the shell (local shells only) |
+| `shell_cd_inp` | `""` | Pipe where superfile writes the directory of the panel, one path per line |
+| `shell_cd_out` | `""` | Pipe where the shell writes its directory, one path per line, the panel goes there |
+
+Without `shell_integration`, superfile follows the shell by typing `cd` into it and by polling its working directory. With `shell_integration = true`:
+
+1. Superfile makes a pipe `/tmp/spf-shell-details-<superfile pid>-<number>` and puts its path where `{SPF_SHELL_DETAILS}` stands in `terminal_shell`, for example `ppool --details {SPF_SHELL_DETAILS} -- xonsh -i`.
+2. The shell writes one line of JSON with a `pid` field into it, ended with a newline. The pid can belong to a child of the started process. Without the placeholder, the pid of the started process is used.
+3. In `shell_cd_inp` and `shell_cd_out`, `{SHELL_PID}` is replaced with that pid. A relative path is in the temporary directory. An empty value turns the pipe off.
+
+Keys: `` ` `` toggles the terminal in the footer area, `~` toggles it maximized. Both keys also close it.
 
 ## Hotkeys
 

@@ -70,9 +70,33 @@ When `true`, a `cd` to the directory of the active file panel is typed into the 
 
 Command typed into the shell of the built-in terminal to change its directory. `{path}` is replaced with the quoted directory. Default is `"cd {path}"`. A leading space keeps the command out of the history in most shells. If the value has no `{path}`, the default is used.
 
+- ###### terminal_cd_shell
+
+When `true` (default), superfile types a cd into the shell of the built-in terminal to follow the file panel: when the shell starts and when the terminal is opened in another directory. When `false`, superfile never changes the directory of the shell.
+
+- ###### terminal_follow_on_enter
+
+When `true` (default), the directory of the shell is checked after every `Enter` and the file panel follows it.
+
+- ###### terminal_follow_on_timer
+
+When `true` (default), the directory of the shell is checked periodically, see `terminal_cwd_poll_seconds`, and the file panel follows it.
+
+- ###### shell_integration
+
+When `true`, the file panel and the shell of the built-in terminal are linked through named pipes that the shell makes. Default is `false`. Only local shells are linked. The shell reports its pid in a pipe made by superfile, `/tmp/spf-shell-details-<superfile pid>-<number>`. Put `{SPF_SHELL_DETAILS}` in `terminal_shell` where the program takes the path of that pipe (for example `ppool --details {SPF_SHELL_DETAILS} -- xonsh -i`). The shell writes one line of JSON with a `pid` field, ended with a newline. This pid can belong to a child of the process started from `terminal_shell`. Without the placeholder, the pid of the started process is used.
+
+- ###### shell_cd_inp
+
+Pipe where superfile writes the directory of the file panel, one path per line, once the shell is ready and every time the directory of the panel changes (also while the terminal is hidden). `{SHELL_PID}` is replaced with the pid of the shell. A relative path is in the system temporary directory. Empty turns it off. The shell has to make the pipe, superfile waits for it.
+
+- ###### shell_cd_out
+
+Pipe where the shell writes its directory, one path per line. The file panel goes to that directory, without writing it back to `shell_cd_inp`. Same rules as `shell_cd_inp`.
+
 - ###### terminal_cwd_poll_seconds
 
-How often, in seconds, the directory of the shell in the built-in terminal is checked while the terminal is open. The file panel follows the shell when it changes directory. The directory is also checked after every `Enter`. `0` turns the periodic check off. Every file panel has its own terminal, which is closed together with the panel. When the terminal is opened, its shell changes to the directory of the panel.
+How often, in seconds, the directory of the shell in the built-in terminal is checked while the terminal is open. The file panel follows the shell when it changes directory. `0` turns the periodic check off. Needs `terminal_follow_on_timer`. Every file panel has its own terminal, which is closed together with the panel. When the terminal is opened, its shell changes to the directory of the panel.
 
 - ###### cd_on_quit
 

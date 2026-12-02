@@ -38,6 +38,8 @@ type Session struct {
 
 	// LastCwd is the last working directory of the shell that was seen
 	LastCwd string
+
+	link shellLink
 }
 
 // ShellCommand returns the program and arguments of the shell. The configured value is used if it is not empty,
@@ -175,6 +177,7 @@ func (s *Session) Cursor() (int, int, bool) {
 // Close ends the shell and releases the resources.
 func (s *Session) Close() {
 	s.closed.Do(func() {
+		s.link.shutdown()
 		if s.cmd.Process != nil {
 			_ = s.cmd.Process.Kill()
 		}

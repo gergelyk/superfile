@@ -135,6 +135,7 @@ type model struct {
 	toggleFooter         bool
 	footerPeek           bool // footer is shown only until the focus leaves it
 	terminalPolling      bool // the periodic check of the directory of the shell is scheduled
+	terminalLarge        bool // the terminal covers the whole window, not only the footer
 	terminalOpen         bool // the terminal covers the footer and gets the keys
 	firstLoadingComplete bool
 	firstUse             bool

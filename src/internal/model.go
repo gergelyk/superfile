@@ -90,7 +90,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.terminalOpen {
 			m.handleMouseMsg(msg)
 		}
-	case tea.PasteMsg, terminalUpdateMsg, terminalCwdMsg, terminalPollMsg:
+	case tea.PasteMsg, terminalUpdateMsg, terminalCwdMsg, terminalPollMsg, terminalShellMsg:
 		updateCmd = m.handleTerminalMsg(msg)
 	case tea.KeyPressMsg:
 		inputCmd = m.handleKeyInput(msg)
@@ -133,6 +133,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	panelCmd = m.updateComponentState(msg)
 
 	m.updateModelStateAfterMsg()
+	m.syncShellCd()
 	gitCmd := tea.Batch(m.refreshGitInfo(), m.refreshThumbInfo())
 	if m.sidebarShown != m.sidebarVisible() {
 		resizeCmd = tea.Batch(resizeCmd, m.setMainModelDimensions())
@@ -812,7 +813,10 @@ func (m *model) mainComponentsRender() string {
 		return lipgloss.JoinVertical(0, mainPanel, m.pathBarRender())
 	}
 	if m.terminalOpen && m.focusedTerminal() != nil {
-		return lipgloss.JoinVertical(0, mainPanel, m.terminalRender())
+		_, h := m.terminalSize()
+		lines := strings.Split(mainPanel, "\n")
+		lines = lines[:max(0, min(len(lines), m.fullHeight-h))]
+		return strings.Join(append(lines, m.terminalRender()), "\n")
 	}
 
 	processBar := m.processBarRender()

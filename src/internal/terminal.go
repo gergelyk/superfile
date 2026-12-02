@@ -27,6 +27,12 @@ const (
 	terminalEnterDelay = 150 * time.Millisecond
 )
 
+// terminalShellMsg carries an event of the pipes between a shell and its file panel
+type terminalShellMsg struct {
+	session *terminal.Session
+	event   terminal.ShellEvent
+}
+
 // terminalUpdateMsg tells that the screen of a terminal changed, or that its shell ended
 type terminalUpdateMsg struct {
 	session *terminal.Session
@@ -62,9 +68,13 @@ func checkTerminalCwd(s *terminal.Session, delay time.Duration) tea.Cmd {
 	}
 }
 
-// terminalSize is the size of the screen. It takes the place of the footer and of the path bar below it.
+// terminalSize is the size of the screen. The small terminal takes the place of the footer and of the path
+// bar below it. The large one covers the whole window.
 func (m *model) terminalSize() (int, int) {
-	return m.fullWidth, m.footerHeight + common.BorderPadding + utils.PathBarHeight
+	if !m.terminalLarge {
+		return m.fullWidth, m.footerHeight + common.BorderPadding + utils.PathBarHeight
+	}
+	return m.fullWidth, m.fullHeight
 }
 
 func (m *model) resizeTerminals() {
@@ -135,11 +145,12 @@ func (m *model) terminalCommand(panel *filepanel.Model) ([]string, string, strin
 
 // toggleTerminal shows the terminal of the focused panel over the footer. The shell is started on first use,
 // and it keeps running while the terminal is hidden.
-func (m *model) toggleTerminal() tea.Cmd {
+func (m *model) toggleTerminal(large bool) tea.Cmd {
 	if m.terminalOpen {
 		m.terminalOpen = false
 		return nil
 	}
+	m.terminalLarge = large
 	panel := m.getFocusedFilePanel()
 	argv, dir, target, err := m.terminalCommand(panel)
 	if err != nil {
@@ -149,18 +160,24 @@ func (m *model) toggleTerminal() tea.Cmd {
 	w, h := m.terminalSize()
 	cmd := m.peekFooter()
 	if panel.Terminal == nil {
-		s, err := terminal.Start(argv, dir, w, h)
+		shellArgv, details := m.shellDetailsPipe(argv, target)
+		s, err := terminal.Start(shellArgv, dir, w, h)
 		if err != nil {
+			terminal.RemoveDetailsPipe(details)
 			m.showNotify("Cannot start the terminal", err.Error(), notify.NoAction)
 			return cmd
 		}
 		s.Target = target
 		panel.Terminal = s
 		cmd = tea.Batch(cmd, waitTerminal(s))
-		if localDir(panel.Location) {
+		if common.Config.ShellIntegration && target == "" {
+			s.StartShellLink(details, common.Config.ShellCdInp, common.Config.ShellCdOut)
+			cmd = tea.Batch(cmd, waitShellEvent(s))
+		}
+		if common.Config.TerminalCdShell && localDir(panel.Location) {
 			s.Chdir(panel.Location, cdCommand())
 		}
-	} else if localDir(panel.Location) {
+	} else if common.Config.TerminalCdShell && localDir(panel.Location) {
 		cwd, ok := panel.Terminal.Cwd()
 		if common.Config.TerminalCdOnOpen || (ok && !samePath(cwd, panel.Location)) {
 			panel.Terminal.Chdir(panel.Location, cdCommand())
@@ -168,11 +185,79 @@ func (m *model) toggleTerminal() tea.Cmd {
 	}
 	m.resizeTerminals()
 	m.terminalOpen = true
-	if common.Config.TerminalCwdPollSeconds > 0 && !m.terminalPolling {
+	if terminalTimerEnabled() && !m.terminalPolling {
 		m.terminalPolling = true
 		cmd = tea.Batch(cmd, terminalPollCmd())
 	}
 	return cmd
+}
+
+// shellDetailsPipe makes the pipe where the shell reports its details, and puts its path into the command
+func (m *model) shellDetailsPipe(argv []string, target string) ([]string, string) {
+	if !common.Config.ShellIntegration || target != "" {
+		return argv, ""
+	}
+	if !slices.ContainsFunc(argv, func(a string) bool { return strings.Contains(a, terminal.DetailsPlaceholder) }) {
+		return argv, ""
+	}
+	p, err := terminal.NewDetailsPipe()
+	if err != nil {
+		m.showNotify("Shell integration failed", err.Error(), notify.NoAction)
+		return argv, ""
+	}
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		out[i] = strings.ReplaceAll(a, terminal.DetailsPlaceholder, p)
+	}
+	return out, p
+}
+
+func waitShellEvent(s *terminal.Session) tea.Cmd {
+	events := s.ShellEvents()
+	if events == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ev, ok := <-events
+		if !ok {
+			return nil
+		}
+		return terminalShellMsg{session: s, event: ev}
+	}
+}
+
+// handleShellEvent makes the panel of the shell go to the directory that the shell reported
+func (m *model) handleShellEvent(msg terminalShellMsg) tea.Cmd {
+	if msg.event.Path != "" {
+		for i := range m.fileModel.FilePanels {
+			panel := &m.fileModel.FilePanels[i]
+			if panel.Terminal != msg.session {
+				continue
+			}
+			// The shell is there already, so it does not get the directory back
+			msg.session.MarkSynced(msg.event.Path)
+			if !samePath(msg.event.Path, panel.Location) {
+				if err := panel.UpdateCurrentFilePanelDir(msg.event.Path); err != nil {
+					m.showNotify("Cannot follow the shell", err.Error(), notify.NoAction)
+				}
+			}
+			break
+		}
+	}
+	return waitShellEvent(msg.session)
+}
+
+// syncShellCd writes the directory of every file panel to its shell, when it is not there yet
+func (m *model) syncShellCd() {
+	if !common.Config.ShellIntegration {
+		return
+	}
+	for i := range m.fileModel.FilePanels {
+		panel := &m.fileModel.FilePanels[i]
+		if panel.Terminal != nil && localDir(panel.Location) {
+			panel.Terminal.SyncCd(panel.Location)
+		}
+	}
 }
 
 // cdCommand is the command typed into the shell to change its directory
@@ -183,6 +268,10 @@ func cdCommand() string {
 	return common.Config.TerminalCdCommand
 }
 
+func terminalTimerEnabled() bool {
+	return common.Config.TerminalFollowOnTimer && common.Config.TerminalCwdPollSeconds > 0
+}
+
 func terminalPollCmd() tea.Cmd {
 	interval := time.Duration(common.Config.TerminalCwdPollSeconds) * time.Second
 	return tea.Tick(interval, func(time.Time) tea.Msg { return terminalPollMsg{} })
@@ -190,7 +279,7 @@ func terminalPollCmd() tea.Cmd {
 
 func (m *model) handleTerminalPoll() tea.Cmd {
 	s := m.focusedTerminal()
-	if !m.terminalOpen || s == nil {
+	if !m.terminalOpen || s == nil || !terminalTimerEnabled() {
 		m.terminalPolling = false
 		return nil
 	}
@@ -230,6 +319,8 @@ func (m *model) handleTerminalMsg(msg tea.Msg) tea.Cmd {
 		m.handleTerminalCwd(msg)
 	case terminalPollMsg:
 		return m.handleTerminalPoll()
+	case terminalShellMsg:
+		return m.handleShellEvent(msg)
 	}
 	return nil
 }
@@ -261,7 +352,8 @@ func (m *model) closeTerminals() {
 
 // terminalKey passes the keys to the shell, only the toggle key is kept for superfile
 func (m *model) terminalKey(msg tea.KeyPressMsg) tea.Cmd {
-	if slices.Contains(common.Hotkeys.ToggleTerminal, msg.String()) {
+	if slices.Contains(common.Hotkeys.ToggleTerminal, msg.String()) ||
+		slices.Contains(common.Hotkeys.ToggleTerminalLarge, msg.String()) {
 		m.terminalOpen = false
 		return nil
 	}
@@ -274,7 +366,7 @@ func (m *model) terminalKey(msg tea.KeyPressMsg) tea.Cmd {
 		BaseCode:    msg.BaseCode,
 		IsRepeat:    msg.IsRepeat,
 	})
-	if msg.Code == tea.KeyEnter {
+	if msg.Code == tea.KeyEnter && common.Config.TerminalFollowOnEnter {
 		return checkTerminalCwd(s, terminalEnterDelay)
 	}
 	return nil
@@ -302,5 +394,6 @@ func (m *model) terminalCursor() *tea.Cursor {
 	if !visible {
 		return nil
 	}
-	return tea.NewCursor(x, m.mainPanelHeight+common.BorderPadding+y)
+	_, h := m.terminalSize()
+	return tea.NewCursor(x, m.fullHeight-h+y)
 }

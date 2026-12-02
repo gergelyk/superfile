@@ -20,6 +20,7 @@ import (
 	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/metadata"
 	"github.com/yorukot/superfile/src/internal/ui/preview"
+	"github.com/yorukot/superfile/src/internal/ui/terminal"
 	"github.com/yorukot/superfile/src/internal/ui/viewer"
 	"github.com/yorukot/superfile/src/pkg/utils"
 
@@ -147,6 +148,7 @@ func Run(content embed.FS) {
 func setupTempCleanup() func() {
 	utils.AtExit(filepreview.CleanUpAll)
 	utils.AtExit(preview.CleanUpDavCache)
+	utils.AtExit(terminal.CleanUpPipes)
 	utils.AtExit(remote.CleanUp)
 	utils.AtExit(archive.CleanUp)
 	hup := make(chan os.Signal, 1)

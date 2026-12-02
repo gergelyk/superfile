@@ -104,6 +104,7 @@ refresh = ['ctrl+l', '']
 copy_path = ['Y', '']
 toggle_footer = ['ctrl+f', '']
 toggle_terminal = ['`', '']
+toggle_terminal_large = ['~', '']
 
 ###############################################################################
 #                                Typing hotkeys                               #
