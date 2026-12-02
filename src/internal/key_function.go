@@ -193,10 +193,10 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 		return m.toggleFooterController()
 
 	case slices.Contains(common.Hotkeys.ToggleTerminal, msg):
-		return m.toggleTerminal(false)
+		return m.terminalFromFiles(false, msg)
 
 	case slices.Contains(common.Hotkeys.ToggleTerminalLarge, msg):
-		return m.toggleTerminal(true)
+		return m.terminalFromFiles(true, msg)
 
 	case slices.Contains(common.Hotkeys.BackupItem, msg):
 		return m.backupOrRestore()

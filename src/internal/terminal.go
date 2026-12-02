@@ -48,6 +48,8 @@ type terminalCwdMsg struct {
 // terminalPollMsg is the periodic check of the directory of the shell
 type terminalPollMsg struct{}
 
+const terminalQuickReopen = 200 * time.Millisecond
+
 func waitTerminal(s *terminal.Session) tea.Cmd {
 	return func() tea.Msg {
 		select {
@@ -143,13 +145,50 @@ func (m *model) terminalCommand(panel *filepanel.Model) ([]string, string, strin
 	return terminal.ShellCommand(common.Config.TerminalShell), dir, target, nil
 }
 
+// terminalFromFiles handles the terminal keys in the file panel. A key hit shortly after the terminal was
+// closed (or defocused, for the large key) reopens it in the same size and types the key into it, so that
+// hitting the key twice quickly in the terminal inserts the character.
+func (m *model) terminalFromFiles(large bool, key string) tea.Cmd {
+	typed := ""
+	switch {
+	case !large && !m.terminalOpen && time.Since(m.terminalClosedAt) < terminalQuickReopen:
+		large, typed = m.terminalClosedLarge, key
+	case large && m.terminalOpen && m.terminalBlur && time.Since(m.terminalBlurAt) < terminalQuickReopen:
+		large, typed = m.terminalBlurLarge, key
+	case !large && m.terminalOpen:
+		large = m.terminalLarge
+	}
+	cmd := m.toggleTerminal(large)
+	if s := m.focusedTerminal(); typed != "" && m.terminalOpen && s != nil {
+		r := []rune(typed)[0]
+		s.SendKey(uv.KeyPressEvent{Text: typed, Code: r})
+	}
+	return cmd
+}
+
+// closeTerminal hides the terminal, the footer returns to the state it had before the terminal was opened
+func (m *model) closeTerminal() {
+	m.terminalOpen = false
+	m.terminalClosedAt = time.Now()
+	m.terminalClosedLarge = m.terminalLarge
+}
+
 // toggleTerminal shows the terminal of the focused panel over the footer. The shell is started on first use,
 // and it keeps running while the terminal is hidden.
 func (m *model) toggleTerminal(large bool) tea.Cmd {
-	if m.terminalOpen {
-		m.terminalOpen = false
+	if m.terminalOpen && !m.terminalBlur {
+		m.closeTerminal()
 		return nil
 	}
+	if m.terminalOpen && m.focusedTerminal() != nil {
+		// the terminal is visible without focus, give it the keys back
+		m.terminalBlur = false
+		m.terminalLarge = large
+		m.resizeTerminals()
+		return nil
+	}
+	m.terminalOpen = false
+	m.terminalBlur = false
 	m.terminalLarge = large
 	panel := m.getFocusedFilePanel()
 	argv, dir, target, err := m.terminalCommand(panel)
@@ -185,6 +224,7 @@ func (m *model) toggleTerminal(large bool) tea.Cmd {
 	}
 	m.resizeTerminals()
 	m.terminalOpen = true
+	m.terminalBlur = false
 	if terminalTimerEnabled() && !m.terminalPolling {
 		m.terminalPolling = true
 		cmd = tea.Batch(cmd, terminalPollCmd())
@@ -310,7 +350,7 @@ func (m *model) handleTerminalCwd(msg terminalCwdMsg) {
 func (m *model) handleTerminalMsg(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
-		if m.terminalOpen {
+		if m.terminalOpen && !m.terminalBlur && m.focusedTerminal() != nil {
 			m.focusedTerminal().Paste(msg.Content)
 		}
 	case terminalUpdateMsg:
@@ -352,9 +392,19 @@ func (m *model) closeTerminals() {
 
 // terminalKey passes the keys to the shell, only the toggle key is kept for superfile
 func (m *model) terminalKey(msg tea.KeyPressMsg) tea.Cmd {
+	if slices.Contains(common.Hotkeys.TerminalToFiles, msg.String()) {
+		m.terminalBlur = true
+		m.terminalBlurAt = time.Now()
+		m.terminalBlurLarge = m.terminalLarge
+		if m.terminalLarge {
+			m.terminalLarge = false
+			m.resizeTerminals()
+		}
+		return nil
+	}
 	if slices.Contains(common.Hotkeys.ToggleTerminal, msg.String()) ||
 		slices.Contains(common.Hotkeys.ToggleTerminalLarge, msg.String()) {
-		m.terminalOpen = false
+		m.closeTerminal()
 		return nil
 	}
 	s := m.focusedTerminal()
@@ -387,7 +437,7 @@ func (m *model) terminalRender() string {
 // terminalCursor places the cursor of the shell on the screen
 func (m *model) terminalCursor() *tea.Cursor {
 	s := m.focusedTerminal()
-	if !m.terminalOpen || s == nil || m.anyModalOpen() {
+	if !m.terminalOpen || m.terminalBlur || s == nil || m.anyModalOpen() {
 		return nil
 	}
 	x, y, visible := s.Cursor()

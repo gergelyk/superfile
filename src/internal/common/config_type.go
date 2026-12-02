@@ -240,6 +240,7 @@ type HotkeysType struct {
 	ToggleFooter        []string `toml:"toggle_footer"`
 	ToggleTerminal      []string `toml:"toggle_terminal"`
 	ToggleTerminalLarge []string `toml:"toggle_terminal_large"`
+	TerminalToFiles     []string `toml:"terminal_to_files"`
 
 	ConfirmTyping []string `toml:"confirm_typing" comment:"=================================================================================================\nTyping hotkeys (can conflict with all hotkeys)"`
 	CancelTyping  []string `toml:"cancel_typing"`

@@ -379,7 +379,7 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen //
 		m.firstUse = false
 		return nil
 	}
-	if m.terminalOpen && m.focusedTerminal() != nil {
+	if m.terminalOpen && !m.terminalBlur && m.focusedTerminal() != nil {
 		return m.terminalKey(msg)
 	}
 	// Two quick Esc presses arrive as one "alt+esc" event, which skips the

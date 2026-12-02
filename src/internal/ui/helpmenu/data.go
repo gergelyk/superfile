@@ -141,6 +141,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.TerminalToFiles,
+			description:    "Leave the built-in terminal open and go to the file panel (press again to return)",
+			hotkeyWorkType: globalType,
+		},
+		{
 			hotkey:         common.Hotkeys.NextFilePanel,
 			description:    "Next panel",
 			hotkeyWorkType: globalType,

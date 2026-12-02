@@ -17,6 +17,8 @@ const (
 	PascalSnakeCase
 	// NumberedCase replaces names with consecutive zero padded numbers. It is applied to a list, see ConvertCase.
 	NumberedCase
+	// OnlyAlphanumCase keeps ASCII letters, digits and underscores, and replaces anything else with an underscore.
+	OnlyAlphanumCase
 )
 
 // NameCases lists all supported cases in the order they are offered to the user
@@ -29,6 +31,7 @@ var NameCases = []NameCase{ //nolint:gochecknoglobals // shared app state
 	NaturalCase,
 	PascalSnakeCase,
 	NumberedCase,
+	OnlyAlphanumCase,
 }
 
 func (c NameCase) String() string {
@@ -49,6 +52,8 @@ func (c NameCase) String() string {
 		return "Pascal_Snake_Case"
 	case NumberedCase:
 		return "numbered"
+	case OnlyAlphanumCase:
+		return "Only_alfanum"
 	}
 	return ""
 }
@@ -82,6 +87,9 @@ func SplitWords(s string) []string {
 // ConvertCase rewrites a name without extension in the given case.
 // It returns the name unchanged if it contains no words.
 func ConvertCase(name string, c NameCase) string {
+	if c == OnlyAlphanumCase {
+		return onlyAlphanum(name)
+	}
 	words := SplitWords(name)
 	if len(words) == 0 {
 		return name
@@ -113,4 +121,13 @@ func capitalizeAll(words []string) []string {
 		res[i] = string(runes)
 	}
 	return res
+}
+
+func onlyAlphanum(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			return r
+		}
+		return '_'
+	}, s)
 }

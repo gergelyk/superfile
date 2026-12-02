@@ -2,6 +2,7 @@ package internal
 
 import (
 	"sync"
+	"time"
 
 	zoxidelib "github.com/lazysegtree/go-zoxide"
 
@@ -136,7 +137,12 @@ type model struct {
 	footerPeek           bool // footer is shown only until the focus leaves it
 	terminalPolling      bool // the periodic check of the directory of the shell is scheduled
 	terminalLarge        bool // the terminal covers the whole window, not only the footer
-	terminalOpen         bool // the terminal covers the footer and gets the keys
+	terminalOpen         bool // the terminal covers the footer
+	terminalClosedAt     time.Time
+	terminalClosedLarge  bool
+	terminalBlurAt       time.Time
+	terminalBlurLarge    bool
+	terminalBlur         bool // the terminal stays visible, but the file panel gets the keys
 	firstLoadingComplete bool
 	firstUse             bool
 

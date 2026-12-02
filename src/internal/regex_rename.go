@@ -14,6 +14,7 @@ import (
 
 	"github.com/yorukot/superfile/src/internal/archive"
 	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
 )
 
@@ -77,7 +78,7 @@ func (m *model) openRenameDialog() {
 	var paths []string
 	if panel.SelectedCount() > 0 {
 		paths = panel.GetSelectedLocationsSortedAsVisible()
-	} else if !panel.Empty() {
+	} else if !panel.Empty() && !filepanel.IsParentLocation(panel.GetFocusedItem().Location) {
 		paths = []string{panel.GetFocusedItem().Location}
 	}
 	if len(paths) == 0 {

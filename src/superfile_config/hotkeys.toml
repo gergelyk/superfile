@@ -102,6 +102,7 @@ toggle_suffixes = [',', '']
 toggle_footer = ['', '']
 toggle_terminal = ['`', '']
 toggle_terminal_large = ['~', '']
+terminal_to_files = ['~', '']
 
 ###############################################################################
 #                                Typing hotkeys                               #

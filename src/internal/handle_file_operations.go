@@ -161,7 +161,7 @@ func renameSelectionEnd(name string, isDir bool) int {
 // Actual rename happens at confirmRename() in handle_modal.go
 func (m *model) panelItemRename() {
 	panel := m.getFocusedFilePanel()
-	if panel.Empty() {
+	if panel.Empty() || filepanel.IsParentLocation(panel.GetFocusedItem().Location) {
 		return
 	}
 

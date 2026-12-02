@@ -334,3 +334,8 @@ func TestFormatFileSizeAligned(t *testing.T) {
 		assert.Len(t, text, len("   1.46 KiB"), text)
 	}
 }
+
+func TestOnlyAlphanumCase(t *testing.T) {
+	assert.Equal(t, "My_File__1_", ConvertCase("My_File (1)", OnlyAlphanumCase))
+	assert.Equal(t, "a_b__", ConvertCase("a-b ä", OnlyAlphanumCase))
+}

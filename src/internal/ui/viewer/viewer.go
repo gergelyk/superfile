@@ -244,6 +244,7 @@ func startServer() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v/", handlePage)
 	mux.HandleFunc("/raw/", handleRaw)
+	mux.HandleFunc("/rel/", handleRel)
 	mux.HandleFunc("/edit/", handleEdit)
 	mux.HandleFunc("/default-edit/", handleDefaultEdit)
 	mux.HandleFunc("/nav/", handleNav)
@@ -292,6 +293,31 @@ func handleRaw(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "script-src 'none'")
 	}
 	http.ServeFile(w, r, path)
+}
+
+// handleRel serves images referenced by relative paths from a Markdown file. Only image files
+// below the directory of the Markdown file are served.
+func handleRel(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/rel/")
+	token, rel, found := strings.Cut(rest, "/")
+	mu.Lock()
+	e, ok := tokens[token]
+	mu.Unlock()
+	if !ok || !found || rel == "" {
+		http.NotFound(w, r)
+		return
+	}
+	dir := filepath.Dir(e.path)
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	if !strings.HasPrefix(path, dir+string(filepath.Separator)) || !imageExts[strings.ToLower(filepath.Ext(path))] {
+		http.NotFound(w, r)
+		return
+	}
+	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(path))); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	w.Header().Set("Content-Security-Policy", "script-src 'none'")
+	http.ServeFile(w, r, path) //nolint:gosec // confined to the Markdown file's directory above
 }
 
 func handleEdit(w http.ResponseWriter, r *http.Request) {
@@ -476,7 +502,9 @@ func renderBody(path, rawURL string) (string, error) {
 		return toggled(sandboxFrame(string(data)), highlight(name, string(data))), nil
 	case kindMarkdown:
 		return toggled(
-			`<iframe id="md" sandbox="allow-same-origin" class="frame"></iframe>`+jsonData(string(data))+markdownScript,
+			`<iframe id="md" sandbox="allow-same-origin" class="frame" data-base="`+
+				html.EscapeString(strings.Replace(rawURL, "/raw/", "/rel/", 1))+`/"></iframe>`+
+				jsonData(string(data))+markdownScript,
 			highlight(name, string(data)),
 		), nil
 	case kindDrawio:
@@ -694,7 +722,7 @@ func editorPicker(token string, editors []Choice) string {
 
 // keysScript handles the keys that move between files and scroll pages. Up, Down, j and k go to the previous
 // or next file, or image when the image column is shown, Ctrl makes the steps bigger. Home and End go to the
-// first or last one. PageUp and PageDown scroll by a page (half a page in PDFs).
+// first or last one. PageUp and PageDown scroll by half a page.
 func keysScript(token string) string {
 	return `<script>
 (() => {
@@ -717,7 +745,7 @@ func keysScript(token string) string {
     else if (e.key === 'End' && !e.ctrlKey) step(1e9);
     else if ((e.key === 'PageUp' || e.key === 'PageDown') && !e.ctrlKey) {
       const w = window.spfScrollTarget();
-      w.scrollBy(0, (e.key === 'PageUp' ? -1 : 1) * (document.getElementById('pdf') ? 0.5 : 0.9) * w.innerHeight);
+      w.scrollBy(0, (e.key === 'PageUp' ? -1 : 1) * 0.5 * w.innerHeight);
     } else return;
     e.preventDefault();
   });
@@ -869,7 +897,7 @@ const helpScript = `<div id="help" hidden><div><strong>Keys</strong><table>
 <tr><td>Up / Down / j / k</td><td>previous / next file, or image when the thumbnail column is shown</td></tr>
 <tr><td>Ctrl+Up / Down / j / k</td><td>go 10 files (images) at once</td></tr>
 <tr><td>Home / End</td><td>first / last file (image)</td></tr>
-<tr><td>PageUp / PageDown</td><td>scroll by a page (half in PDF), previous / next page of rows of an SQLite table</td></tr>
+<tr><td>PageUp / PageDown</td><td>scroll by half a page, previous / next page of rows of an SQLite table</td></tr>
 <tr><td>Shift+arrows / H J K L</td><td>scroll, also a zoomed image</td></tr>
 <tr><td>Tab</td><td>on an image: show or hide the column of image thumbnails; otherwise switch to the other view</td></tr>
 <tr><td>Delete, Shift+Delete</td><td>move to trash, delete permanently (asks in the file manager)</td></tr>
@@ -1027,7 +1055,8 @@ const render = async () => {
       'pre,code{background:#f3f3f3}pre{padding:8px;overflow:auto}img{max-width:100%}' +
       'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}';
     const y = frame.contentWindow ? frame.contentWindow.scrollY : 0;
-    frame.srcdoc = '<style>' + css + '</style>' + marked.parse(text, { breaks });
+    const base = '<base href="' + location.origin + frame.dataset.base + '">';
+    frame.srcdoc = base + '<style>' + css + '</style>' + marked.parse(text, { breaks });
     frame.onload = () => {
       frame.contentWindow.scrollTo(0, y);
       frame.contentWindow.addEventListener('keydown', onKey);
