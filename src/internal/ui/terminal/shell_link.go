@@ -49,6 +49,7 @@ type shellLink struct {
 	stopped bool
 	synced  string
 	inp     string
+	out     string
 	pending string
 	writing bool
 	events  chan ShellEvent
@@ -81,12 +82,37 @@ func RemoveDetailsPipe(p string) {
 	pipesMu.Unlock()
 }
 
+// trackShellPipe remembers a pipe made by the shell, so that it is removed when the link ends
+func trackShellPipe(p string) {
+	if p == "" {
+		return
+	}
+	pipesMu.Lock()
+	pipes[p] = struct{}{}
+	pipesMu.Unlock()
+}
+
+// removeShellPipe removes a pipe of the shell, but never a file that is not a named pipe
+func removeShellPipe(p string) {
+	if p == "" {
+		return
+	}
+	if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeNamedPipe != 0 {
+		_ = os.Remove(p)
+	}
+	pipesMu.Lock()
+	delete(pipes, p)
+	pipesMu.Unlock()
+}
+
 // CleanUpPipes removes the details pipes that are left
 func CleanUpPipes() {
 	pipesMu.Lock()
 	defer pipesMu.Unlock()
 	for p := range pipes {
-		_ = os.Remove(p)
+		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeNamedPipe != 0 {
+			_ = os.Remove(p)
+		}
 	}
 	clear(pipes)
 }
@@ -140,6 +166,8 @@ func (l *shellLink) shutdown() {
 	for _, f := range l.open {
 		_ = f.Close()
 	}
+	removeShellPipe(l.inp)
+	removeShellPipe(l.out)
 }
 
 func resolvePipePath(template string, pid int) string {
@@ -208,6 +236,9 @@ func (s *Session) runShellLink(details, inpTemplate, outTemplate string) {
 	}
 	l.mu.Lock()
 	l.inp = resolvePipePath(inpTemplate, pid)
+	l.out = resolvePipePath(outTemplate, pid)
+	trackShellPipe(l.inp)
+	trackShellPipe(l.out)
 	l.ready = true
 	l.synced = ""
 	l.mu.Unlock()
