@@ -167,8 +167,8 @@ type lastPanelsState struct {
 }
 
 // LoadLastSession returns the state saved on last quit: the panel locations, the index of
-// the focused panel and whether the preview was open. The focused panel starts in the current
-// working directory (""), unless noCd is set. paths is nil if no usable panels are saved;
+// the focused panel and whether the preview was open. The first panel starts in the current
+// working directory (""), unless noCd is set, and it is always the focused one. paths is nil if no usable panels are saved;
 // previewOpen is nil if unknown.
 func LoadLastSession(noCd bool) ([]string, int, *bool) {
 	data, err := os.ReadFile(variable.LastPanelsFile)
@@ -193,9 +193,9 @@ func LoadLastSession(noCd bool) ([]string, int, *bool) {
 		}
 	}
 	if !noCd {
-		paths[state.Focused] = ""
+		paths[0] = ""
 	}
-	return paths, state.Focused, previewOpen
+	return paths, 0, previewOpen
 }
 
 // readSuffixMode loads the saved suffix view. Anything unknown means the default one.

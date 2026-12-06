@@ -102,6 +102,23 @@ func (m *Model) CloseFilePanel() (tea.Cmd, error) {
 	return m.ensurePreviewDimensionsSync(), nil
 }
 
+// CloseOtherPanels closes all panels except the first one and focuses it.
+func (m *Model) CloseOtherPanels() tea.Cmd {
+	if m.PanelCount() <= 1 {
+		return nil
+	}
+	for _, p := range m.FilePanels[1:] {
+		if t := p.Terminal; t != nil {
+			t.Close()
+		}
+	}
+	m.FilePanels = m.FilePanels[:1]
+	m.FocusedPanelIndex = 0
+	m.FilePanels[0].IsFocused = true
+	m.updateChildComponentWidth()
+	return m.ensurePreviewDimensionsSync()
+}
+
 func (m *Model) ToggleFilePreviewPanel() tea.Cmd {
 	m.FilePreview.ToggleOpen()
 	m.updateChildComponentWidth()

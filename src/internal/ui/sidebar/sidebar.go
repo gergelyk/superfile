@@ -35,6 +35,7 @@ func (s *Model) CancelSidebarRename() {
 // ConfirmSidebarRename finalizes the rename process and saves changes to the pinned directories file.
 func (s *Model) ConfirmSidebarRename() {
 	itemLocation := s.directories[s.cursor].Location
+	oldItemName := s.directories[s.cursor].Name
 	newItemName := s.rename.Value()
 	// This is needed to update the current pinned directory data loaded into memory
 	s.directories[s.cursor].Name = newItemName
@@ -45,11 +46,8 @@ func (s *Model) ConfirmSidebarRename() {
 	pinnedDirs := s.pinnedMgr.Load()
 	// Call getPinnedDirectories, instead of using what is stored in sidebar.directories
 	// sidebar.directories could differ from the saved pins
-	for i := range pinnedDirs {
-		// Considering the situation when many
-		if pinnedDirs[i].Location == itemLocation {
-			pinnedDirs[i].Name = newItemName
-		}
+	if i := indexOf(pinnedDirs, itemLocation, oldItemName); i >= 0 {
+		pinnedDirs[i].Name = newItemName
 	}
 
 	if err := s.pinnedMgr.Save(pinnedDirs); err != nil {
@@ -89,9 +87,31 @@ func (s *Model) PinDirectory(dir string, name string) error {
 	return s.pinnedMgr.Add(dir, name)
 }
 
+// ReplacePinned changes the location of a pinned directory.
+func (s *Model) ReplacePinned(oldDir, oldName, newDir string) error {
+	return s.pinnedMgr.Replace(oldDir, oldName, newDir)
+}
+
+// SelectBookmark moves the cursor to the bookmark with the location and the name.
+// It returns false if there is none.
+func (s *Model) SelectBookmark(location, name string) bool {
+	for i, d := range s.directories {
+		if !d.isDivider() && d.Location == location && d.Name == name {
+			s.cursor = i
+			return true
+		}
+	}
+	return false
+}
+
+// DuplicatePinned inserts a copy of a pinned directory below it.
+func (s *Model) DuplicatePinned(dir, name string) error {
+	return s.pinnedMgr.Duplicate(dir, name)
+}
+
 // UnpinDirectory removes a directory from the pinned list.
-func (s *Model) UnpinDirectory(dir string) error {
-	return s.pinnedMgr.Remove(dir)
+func (s *Model) UnpinDirectory(dir, name string) error {
+	return s.pinnedMgr.Remove(dir, name)
 }
 
 // SelectedPinnedLocation returns the location of the pinned directory under the cursor,

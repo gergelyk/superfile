@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	variable "github.com/yorukot/superfile/src/config"
 	"github.com/yorukot/superfile/src/internal/ui/filepanel"
 	"github.com/yorukot/superfile/src/pkg/utils"
 )
@@ -110,4 +111,39 @@ func TestTransferDoesNotOverwrite(t *testing.T) {
 		assert.Equal(t, "old", string(data))
 		os.RemoveAll(curTestDir)
 	}
+}
+
+func TestFirstPanelTransferAndCloseOthers(t *testing.T) {
+	curTestDir := filepath.Join(testDir, "TestFirstPanelTransfer")
+	dir1 := filepath.Join(curTestDir, "dir1")
+	dir2 := filepath.Join(curTestDir, "dir2")
+	dir3 := filepath.Join(curTestDir, "dir3")
+	utils.SetupDirectories(t, curTestDir, dir1, dir2, dir3)
+	utils.SetupFiles(t, filepath.Join(dir1, "a.txt"), filepath.Join(dir2, "b.txt"))
+	t.Cleanup(func() { os.RemoveAll(curTestDir) })
+
+	m := defaultTestModel(dir1, dir2, dir3)
+	// From another panel the target is always the first one
+	m.fileModel.FocusPanel(1)
+	m.askTransferToNextPanel(false)
+	require.NotNil(t, m.pendingTransfer)
+	assert.Equal(t, 0, m.pendingTransfer.targetIndex)
+
+	// From the first one it is ambiguous with more than two panels
+	m.pendingTransfer = nil
+	m.fileModel.FocusPanel(0)
+	m.askTransferToNextPanel(false)
+	assert.Nil(t, m.pendingTransfer)
+
+	m.fileModel.CloseOtherPanels()
+	assert.Equal(t, 1, m.fileModel.PanelCount())
+	assert.Equal(t, 0, m.fileModel.FocusedPanelIndex)
+}
+
+func TestNextHomeCycleDir(t *testing.T) {
+	home := variable.HomeDir
+	assert.Equal(t, "/", nextHomeCycleDir(home, "/tmp/x"))
+	assert.Equal(t, "/tmp/x", nextHomeCycleDir("/", "/tmp/x"))
+	assert.Equal(t, home, nextHomeCycleDir("/tmp/x", "/tmp/x"))
+	assert.Equal(t, home, nextHomeCycleDir("/", "/"))
 }

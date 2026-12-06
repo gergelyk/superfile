@@ -77,6 +77,8 @@ var (
 	FooterBorderActiveColor    color.Color
 	ModalBorderActiveColor     color.Color
 
+	FilePanelBorderPrimaryColor color.Color
+
 	FullScreenBGColor color.Color
 	FilePanelBGColor  color.Color
 	SidebarBGColor    color.Color
@@ -117,6 +119,15 @@ var (
 	promptFailureColor color.Color
 )
 
+const defaultPrimaryBorder = "#d08770"
+
+func cmpOr(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}
+
 func LoadThemeConfig() { //nolint: funlen // Variable initialization
 	BottomMiddleBorderSplit = Config.BorderMiddleLeft + Config.BorderBottom + Config.BorderMiddleRight
 
@@ -128,6 +139,8 @@ func LoadThemeConfig() { //nolint: funlen // Variable initialization
 	SidebarBorderActiveColor = lipgloss.Color(Theme.SidebarBorderActive)
 	FooterBorderActiveColor = lipgloss.Color(Theme.FooterBorderActive)
 	ModalBorderActiveColor = lipgloss.Color(Theme.ModalBorderActive)
+
+	FilePanelBorderPrimaryColor = lipgloss.Color(cmpOr(Theme.FilePanelBorderPrimary, defaultPrimaryBorder))
 
 	FullScreenBGColor = lipgloss.Color(Theme.FullScreenBG)
 	FilePanelBGColor = lipgloss.Color(Theme.FilePanelBG)

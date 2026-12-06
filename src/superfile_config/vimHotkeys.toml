@@ -32,6 +32,7 @@ page_down = ['pgdown','']
 #-- File Panel Controls
 create_new_file_panel = ['n', '']
 close_file_panel = ['q', '']
+close_other_panels = [':', '']
 next_file_panel = ['tab', '']
 previous_file_panel = ['shift+tab', '']
 split_file_panel = ['N', '']

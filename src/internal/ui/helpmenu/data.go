@@ -111,6 +111,11 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 			hotkeyWorkType: globalType,
 		},
 		{
+			hotkey:         common.Hotkeys.CloseOtherPanels,
+			description:    "Close all panels except the first one",
+			hotkeyWorkType: globalType,
+		},
+		{
 			hotkey:         common.Hotkeys.ToggleFilePreviewPanel,
 			description:    "Toggle preview panel",
 			hotkeyWorkType: globalType,
@@ -220,7 +225,7 @@ func getData() []hotkeydata { //nolint: funlen,maintidx // This should be self c
 		},
 		{
 			hotkey:         common.Hotkeys.HomeDirectory,
-			description:    "Home directory, then the root",
+			description:    "Home directory, root, then the start directory",
 			hotkeyWorkType: globalType,
 		},
 		{

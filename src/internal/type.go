@@ -60,6 +60,8 @@ type model struct {
 	// exifGPS is the location of the image shown in the EXIF dialog
 	exifGPS        exifGPS
 	spinnerTicking bool
+	// startDir is the working directory the app was started in
+	startDir string
 	// dirSizeVersion is the last version of the counted directory sizes that the panels were updated for
 	dirSizeVersion uint64
 	// thumbsBusy counts the running thumbnail generations by directory
@@ -82,14 +84,16 @@ type model struct {
 	passwordPrompt  *passwordPrompt
 	pendingTransfer *pendingTransfer
 	pendingUnpin    string
-	pendingSymlinks []string
-	typingModal     typingModal
-	helpMenu        helpmenu.Model
-	promptModal     prompt.Model
-	zoxideModal     zoxideui.Model
-	remoteModal     remotemodal.Model
-	sortModal       sortmodel.Model
-	editorPicker    editorpicker.Model
+	// pendingUnpinName is the name of the bookmark to unpin, as the same location can be bookmarked twice
+	pendingUnpinName string
+	pendingSymlinks  []string
+	typingModal      typingModal
+	helpMenu         helpmenu.Model
+	promptModal      prompt.Model
+	zoxideModal      zoxideui.Model
+	remoteModal      remotemodal.Model
+	sortModal        sortmodel.Model
+	editorPicker     editorpicker.Model
 	// gitInfos caches the branch and status shown in the file panels, by directory
 	gitInfos map[string]gitInfoEntry
 	// thumbInfos caches the state of the thumbnails shown in the file panels, by directory
@@ -118,10 +122,12 @@ type model struct {
 	pendingBookmark string
 	// pendingBookmarkHost is the server of that bookmark
 	pendingBookmarkHost remote.Host
-	pendingEditors      []editors.Editor
-	pendingEditPath     string
-	spfError            spferror.Model
-	mutexErrorModal     sync.Mutex
+	// pendingBookmarkLoc is the location of that bookmark
+	pendingBookmarkLoc string
+	pendingEditors     []editors.Editor
+	pendingEditPath    string
+	spfError           spferror.Model
+	mutexErrorModal    sync.Mutex
 
 	// Zoxide client for directory tracking
 	zClient *zoxidelib.Client

@@ -40,7 +40,7 @@ func PanelNumberLabel(index int) string {
 }
 
 func (m *Model) Render(focused bool, index int) string {
-	r := ui.FilePanelRenderer(m.height, m.width, focused)
+	r := ui.FilePanelRenderer(m.height, m.width, focused, index == 0)
 	r.SetBorderTopRightLabel(PanelNumberLabel(index))
 	r.SetBorderTitleCentered(m.getTitleText())
 

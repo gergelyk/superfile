@@ -368,13 +368,22 @@ type pendingTransfer struct {
 }
 
 // askTransferToNextPanel asks for confirmation to copy or move items to the
-// next panel, wrapping around
+// first panel. From the first panel it works only if there are exactly two panels.
 func (m *model) askTransferToNextPanel(cut bool) {
 	count := m.fileModel.PanelCount()
 	if count < 2 { //nolint:mnd // a single panel has no other panel
 		return
 	}
-	m.askTransferToPanel((m.fileModel.FocusedPanelIndex+1)%count, cut)
+	if m.fileModel.FocusedPanelIndex != 0 {
+		m.askTransferToPanel(0, cut)
+		return
+	}
+	if count > 2 { //nolint:mnd // the target is ambiguous
+		m.showNotify("Ambiguous target", "There are more than two panels, use Shift+N (panel number) instead",
+			notify.NoAction)
+		return
+	}
+	m.askTransferToPanel(1, cut)
 }
 
 // askTransferToPanel asks for confirmation to copy or move items to the panel at targetIndex

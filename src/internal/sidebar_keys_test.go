@@ -25,8 +25,8 @@ func TestSidebarFocusedKeys(t *testing.T) {
 	require.NoError(t, m.sidebarModel.PinDirectory(dir2, "second"))
 	m.sidebarModel.UpdateDirectories()
 	t.Cleanup(func() {
-		_ = m.sidebarModel.UnpinDirectory(dir1)
-		_ = m.sidebarModel.UnpinDirectory(dir2)
+		_ = m.sidebarModel.UnpinDirectory(dir1, filepath.Base(dir1))
+		_ = m.sidebarModel.UnpinDirectory(dir2, filepath.Base(dir2))
 	})
 
 	m.focusOnSideBar()

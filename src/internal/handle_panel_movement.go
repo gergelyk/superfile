@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -26,19 +27,29 @@ func (m *model) parentDirectory() {
 	}
 }
 
-// Go to the home directory. If the panel is already there, go to the root directory.
+// Go to the home directory, then the root directory, then the directory the app was started in.
 // On a remote location it always goes to the root of the server or the container.
 func (m *model) homeDirectory() {
 	location := m.getFocusedFilePanel().Location
-	target := variable.HomeDir
+	var target string
 	if host, _, ok := remote.Split(location); ok {
 		target = host.Path("/")
-	} else if filepath.Clean(location) == filepath.Clean(variable.HomeDir) {
-		target = string(filepath.Separator)
+	} else {
+		target = nextHomeCycleDir(location, m.startDir)
 	}
 	if err := m.updateCurrentFilePanelDir(target); err != nil {
 		slog.Error("Error while changing to home directory", "error", err)
 	}
+}
+
+// nextHomeCycleDir returns the next directory after location in the cycle home, root, start directory
+func nextHomeCycleDir(location, startDir string) string {
+	cycle := []string{variable.HomeDir, string(filepath.Separator)}
+	if startDir != "" && !slices.Contains(cycle, filepath.Clean(startDir)) {
+		cycle = append(cycle, filepath.Clean(startDir))
+	}
+	i := slices.Index(cycle, filepath.Clean(location))
+	return cycle[(i+1)%len(cycle)]
 }
 
 // enterPanel enters a directory, opens a file with default application, or writes
@@ -187,6 +198,19 @@ func (m *model) sidebarConnectDialog() tea.Cmd {
 	m.focusPanel = nonePanelFocus
 	m.getFocusedFilePanel().IsFocused = true
 	return m.openRemoteModal(host, location, bookmarkName)
+}
+
+// sidebarDuplicateKey duplicates the remote bookmark under the cursor
+const sidebarDuplicateKey = "ctrl+d"
+
+// sidebarDuplicateRemote inserts a copy of the remote bookmark under the cursor right below it
+func (m *model) sidebarDuplicateRemote() {
+	name, location := m.sidebarModel.GetCurrentDirectory()
+	if err := m.sidebarModel.DuplicatePinned(location, name); err != nil {
+		slog.Error("Error while duplicating the bookmark", "error", err)
+		return
+	}
+	m.sidebarModel.UpdateDirectories()
 }
 
 // Toggle dotfile display or not

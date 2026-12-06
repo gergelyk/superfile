@@ -95,6 +95,9 @@ func (s *Model) stepInColumn(delta int, wrap bool) {
 	s.cursor = items[next]
 }
 
+// Column returns the column that the cursor is in
+func (s *Model) Column() int { return s.cursorColumn() }
+
 // SwitchColumn moves the cursor to the other column, to the directory that is the closest to the same row.
 // It returns false if the other column has no directories.
 func (s *Model) SwitchColumn(col int) bool {

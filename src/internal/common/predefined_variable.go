@@ -1,7 +1,6 @@
 package common
 
 import (
-	"strings"
 	"time"
 
 	"charm.land/lipgloss/v2"
@@ -133,18 +132,11 @@ func wrapFilePreviewErrorMsg(msg string) string {
 // LoadPrerenderedVariables populates global UI component variables with their styled versions.
 // This should be called after theme and icons are initialized.
 func LoadPrerenderedVariables() {
-	divider := " " + strings.Repeat("─", SidebarDividerLength)
-	SideBarHomeDivider = SidebarTitleStyle.Render(icon.Home+icon.Space+"Home") + SidebarDividerStyle.Render(divider)
-	SideBarPinnedDivider = SidebarTitleStyle.Render(
-		icon.Pinned+icon.Space+"Pinned",
-	) + SidebarDividerStyle.Render(
-		divider,
-	)
-	SideBarRemoteDivider = SidebarTitleStyle.Render(icon.Pinned+icon.Space+"Remotes") +
-		SidebarDividerStyle.Render(divider)
-	SideBarDockerDivider = SidebarTitleStyle.Render(icon.Terminal+icon.Space+"Docker") +
-		SidebarDividerStyle.Render(divider)
-	SideBarDisksDivider = SidebarTitleStyle.Render(icon.Disk+icon.Space+"Disks") + SidebarDividerStyle.Render(divider)
+	SideBarHomeDivider = SidebarTitleStyle.Render(icon.Home + icon.Space + "Home")
+	SideBarPinnedDivider = SidebarTitleStyle.Render(icon.Pinned + icon.Space + "Pinned")
+	SideBarRemoteDivider = SidebarTitleStyle.Render(icon.Pinned + icon.Space + "Remotes")
+	SideBarDockerDivider = SidebarTitleStyle.Render(icon.Terminal + icon.Space + "Docker")
+	SideBarDisksDivider = SidebarTitleStyle.Render(icon.Disk + icon.Space + "Disks")
 
 	SideBarNoneText = SidebarStyle.Render(" " + icon.Error + icon.Space + "None")
 

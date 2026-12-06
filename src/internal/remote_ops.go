@@ -51,8 +51,34 @@ func (m *model) rejectRemote(title string) bool {
 // openRemoteModal shows the connection dialog
 func (m *model) openRemoteModal(host remote.Host, target, bookmark string) tea.Cmd {
 	m.pendingBookmark, m.pendingBookmarkHost = bookmark, host
+	m.pendingBookmarkLoc = ""
+	if bookmark != "" {
+		m.pendingBookmarkLoc = target
+	}
 	m.remoteModal.Open(host, target)
 	return textinput.Blink
+}
+
+// handleRemoteSave saves the settings of the connection dialog into the bookmark it was opened from
+func (m *model) handleRemoteSave(msg remotemodal.SaveMsg) {
+	if !m.remoteModal.IsOpen() {
+		return
+	}
+	if err := m.sidebarModel.ReplacePinned(m.pendingBookmarkLoc, m.pendingBookmark, msg.Path); err != nil {
+		m.remoteModal.SetError(err.Error())
+		return
+	}
+	m.remoteModal.Close()
+	name := m.pendingBookmark
+	if m.pendingBookmarkLoc == "" || name == "" {
+		name = remote.Label(msg.Path)
+	}
+	m.pendingBookmark, m.pendingBookmarkLoc = "", ""
+	m.sidebarModel.UpdateDirectories()
+	m.sidebarModel.SelectBookmark(msg.Path, name)
+	if m.focusPanel != sidebarFocus {
+		m.focusOnSideBar()
+	}
 }
 
 // handleRemoteResult opens the remote location in a new panel once connected

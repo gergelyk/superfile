@@ -54,6 +54,7 @@ const (
 	defaultPort  = "22"
 	modalHeight  = 14
 	switchTabKey = "ctrl+t"
+	saveKey      = "ctrl+s"
 	portHTTP     = 80
 	portHTTPS    = 443
 )
@@ -63,6 +64,13 @@ type ResultMsg struct {
 	Host remote.Host
 	Err  error
 	// Path is the location to open, resolved off the UI thread
+	Path string
+}
+
+// SaveMsg asks to save the settings of the form as a bookmark, without connecting
+type SaveMsg struct {
+	Host remote.Host
+	// Path is the location to bookmark
 	Path string
 }
 
@@ -298,6 +306,8 @@ func (m *Model) formKey(msg tea.KeyPressMsg, key string) tea.Cmd {
 		m.Close()
 	case key == switchTabKey:
 		m.switchTab()
+	case key == saveKey:
+		return m.save()
 	case key == "tab" || key == "down":
 		m.moveFocus(1)
 	case key == "shift+tab" || key == "up":
@@ -328,6 +338,31 @@ func (m *Model) formKey(msg tea.KeyPressMsg, key string) tea.Cmd {
 		return cmd
 	}
 	return nil
+}
+
+// save validates the form and returns a command that reports the settings to bookmark
+func (m *Model) save() tea.Cmd {
+	var msg SaveMsg
+	if m.tab == tabWebDAV {
+		h, _, target, err := m.readDav()
+		if err != nil {
+			m.err = err.Error()
+			return nil
+		}
+		msg = SaveMsg{Host: h, Path: target}
+	} else {
+		h, err := m.readHost()
+		if err != nil {
+			m.err = err.Error()
+			return nil
+		}
+		path := "/"
+		if _, rel, ok := remote.Split(m.Target); ok {
+			path = rel
+		}
+		msg = SaveMsg{Host: h, Path: h.Path(path)}
+	}
+	return func() tea.Msg { return msg }
 }
 
 func (m *Model) passwordKey(msg tea.KeyPressMsg, key string) tea.Cmd {
@@ -388,6 +423,9 @@ func (m *Model) HandleResult(msg ResultMsg) bool {
 	return false
 }
 
+// SetError shows an error in the form
+func (m *Model) SetError(err string) { m.err = err }
+
 // Host returns the host that was connected to
 func (m *Model) Host() remote.Host { return m.host }
 
@@ -431,7 +469,12 @@ func (m *Model) Render() string {
 	for i := range lines {
 		lines[i] = common.ModalStyle.Width(m.Width - common.BorderPadding).Render(lines[i])
 	}
-	return common.ModalBorderStyle(modalHeight, m.Width).Render(strings.Join(lines, "\n"))
+	style := common.ModalBorderStyle(modalHeight, m.Width)
+	if m.step == stepForm {
+		bottom := common.GenerateFooterBorder("Enter: connect | Ctrl+S: save", m.Width-2*common.BorderPadding)
+		style = common.ModalBorderStyleWithEdges(modalHeight, m.Width, "", bottom)
+	}
+	return style.Render(strings.Join(lines, "\n"))
 }
 
 func (m *Model) renderTabs() string {

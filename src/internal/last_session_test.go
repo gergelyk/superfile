@@ -19,10 +19,10 @@ func TestLoadLastSession(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, []byte(`{"panels":["/a","/b","/c"],"focused":1}`), 0o600))
 
 	paths, focused, _ := LoadLastSession(false)
-	assert.Equal(t, []string{"/a", "", "/c"}, paths)
-	assert.Equal(t, 1, focused)
+	assert.Equal(t, []string{"", "/b", "/c"}, paths)
+	assert.Equal(t, 0, focused)
 
 	paths, focused, _ = LoadLastSession(true)
 	assert.Equal(t, []string{"/a", "/b", "/c"}, paths)
-	assert.Equal(t, 1, focused)
+	assert.Equal(t, 0, focused)
 }

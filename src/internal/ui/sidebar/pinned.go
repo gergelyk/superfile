@@ -2,6 +2,7 @@ package sidebar
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -86,9 +87,52 @@ func (mgr *PinnedManager) Add(dir string, customName string) error {
 	return nil
 }
 
-// Remove unpins a directory. It does nothing if the directory is not pinned.
-func (mgr *PinnedManager) Remove(dir string) error {
-	dirs := slices.DeleteFunc(mgr.Load(), func(d directory) bool { return d.Location == dir })
+// Replace changes the location of the pinned entry with oldDir and oldName in place.
+// If there is no such entry, it is added. It fails if newDir is pinned as another entry.
+func (mgr *PinnedManager) Replace(oldDir, oldName, newDir string) error {
+	dirs := mgr.Load()
+	if oldDir != newDir && slices.ContainsFunc(dirs, func(d directory) bool { return d.Location == newDir }) {
+		return errors.New("this location is already bookmarked")
+	}
+	if i := indexOf(dirs, oldDir, oldName); i >= 0 {
+		dirs[i].Location = newDir
+	} else {
+		dirs = append(dirs, directory{Location: newDir, Name: remote.Label(newDir)})
+	}
+	if err := mgr.Save(dirs); err != nil {
+		return fmt.Errorf("error saving pinned directories: %w", err)
+	}
+	return nil
+}
+
+func indexOf(dirs []directory, location, name string) int {
+	return slices.IndexFunc(dirs, func(d directory) bool { return d.Location == location && d.Name == name })
+}
+
+// Duplicate inserts a copy of the entry right below it, named <name>-copy. The copy has the same location.
+func (mgr *PinnedManager) Duplicate(location, name string) error {
+	dirs := mgr.Load()
+	i := indexOf(dirs, location, name)
+	if i < 0 {
+		return errors.New("bookmark not found")
+	}
+	copyName := name + "-copy"
+	for n := 2; indexOf(dirs, location, copyName) >= 0; n++ {
+		copyName = fmt.Sprintf("%s-copy%d", name, n)
+	}
+	dirs = slices.Insert(dirs, i+1, directory{Location: location, Name: copyName})
+	if err := mgr.Save(dirs); err != nil {
+		return fmt.Errorf("error saving pinned directories: %w", err)
+	}
+	return nil
+}
+
+// Remove unpins the entry with the location and the name. It does nothing if there is none.
+func (mgr *PinnedManager) Remove(dir, name string) error {
+	dirs := mgr.Load()
+	if i := indexOf(dirs, dir, name); i >= 0 {
+		dirs = slices.Delete(dirs, i, i+1)
+	}
 	if err := mgr.Save(dirs); err != nil {
 		return fmt.Errorf("error saving pinned directories: %w", err)
 	}

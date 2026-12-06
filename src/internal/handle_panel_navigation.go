@@ -57,6 +57,7 @@ func (m *model) askUnpinSelected() {
 		return
 	}
 	m.pendingUnpin = loc
+	m.pendingUnpinName, _ = m.sidebarModel.GetCurrentDirectory()
 	m.notifyModel = notify.New(true, "Unpin directory",
 		"Remove "+loc+" from pinned directories?", notify.UnpinAction)
 }
@@ -65,7 +66,7 @@ func (m *model) confirmUnpin() {
 	if m.pendingUnpin == "" {
 		return
 	}
-	if err := m.sidebarModel.UnpinDirectory(m.pendingUnpin); err != nil {
+	if err := m.sidebarModel.UnpinDirectory(m.pendingUnpin, m.pendingUnpinName); err != nil {
 		slog.Error("Error while unpinning directory", "error", err)
 	}
 	m.pendingUnpin = ""
@@ -203,7 +204,9 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		m.sidebarModel.JumpUp()
 	case slices.Contains(common.Hotkeys.ListJumpDown, msg), msg == "J":
 		m.sidebarModel.JumpDown()
-	case msg == "tab", msg == "esc": //nolint:goconst // key name literal
+	case msg == "tab": //nolint:goconst // key name literal
+		m.sidebarModel.SwitchColumn(1 - m.sidebarModel.Column())
+	case msg == "esc": //nolint:goconst // key name literal
 		m.focusOnSideBar()
 	case slices.Contains(common.Hotkeys.ParentDirectory, msg) && msg != "backspace":
 		m.sidebarModel.SwitchColumn(0)
@@ -213,6 +216,8 @@ func (m *model) sidebarKey(msg string) tea.Cmd {
 		return m.sidebarSelectDirectory()
 	case slices.Contains(common.Hotkeys.FilePanelItemRename, msg):
 		m.sidebarModel.PinnedItemRename()
+	case msg == sidebarDuplicateKey && m.sidebarModel.SelectedRemoteLocation() != "":
+		m.sidebarDuplicateRemote()
 	case msg == sidebarConnectKey:
 		return m.sidebarConnectDialog()
 	case slices.Contains(common.Hotkeys.DeleteItems, msg):

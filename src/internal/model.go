@@ -50,6 +50,7 @@ func InitialModel(firstPanelPaths []string, focusedPanel int, previewOpen *bool,
 	toggleDotFile, toggleFooter, zClient := initialConfig(firstPanelPaths)
 	m := defaultModelConfig(toggleDotFile, toggleFooter, firstUseCheck, firstPanelPaths, zClient)
 	m.fileModel.FocusPanel(focusedPanel)
+	m.startDir, _ = os.Getwd()
 	if previewOpen != nil {
 		m.fileModel.FilePreview.SetOpen(*previewOpen)
 	}
@@ -111,6 +112,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fileMetaData.SetBlank()
 	case remotemodal.ResultMsg:
 		updateCmd = m.handleRemoteResult(msg)
+	case remotemodal.SaveMsg:
+		m.handleRemoteSave(msg)
 	case zoxideui.UpdateMsg:
 		slog.Debug("Got ModelUpdate message", "id", msg.GetReqID())
 		updateCmd = msg.Apply(&m.zoxideModal)

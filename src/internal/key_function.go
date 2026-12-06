@@ -121,6 +121,8 @@ func (m *model) mainKey(msg string) tea.Cmd { //nolint: gocyclo,cyclop,funlen,go
 			slog.Error("unexpected error while closing new panel", "error", err)
 		}
 		return cmd
+	case slices.Contains(common.Hotkeys.CloseOtherPanels, msg):
+		return m.fileModel.CloseOtherPanels()
 	case slices.Contains(common.Hotkeys.CreateNewFilePanel, msg):
 		cmd, err := m.createNewFilePanelAfterCurrent(m.getFocusedFilePanel().Location)
 		if err != nil && !errors.Is(err, filemodel.ErrMaximumPanelCount) {

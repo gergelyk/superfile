@@ -18,6 +18,9 @@ type ThemeType struct {
 	FooterBorderActive    string `toml:"footer_border_active"`
 	ModalBorderActive     string `toml:"modal_border_active"`
 
+	// Border of the first file panel when it is not focused, a built-in color is used when empty
+	FilePanelBorderPrimary string `toml:"file_panel_border_primary"`
+
 	// Background (bg)
 	FullScreenBG string `toml:"full_screen_bg"`
 	FilePanelBG  string `toml:"file_panel_bg"`
@@ -170,6 +173,7 @@ type HotkeysType struct {
 	PageDown     []string `toml:"page_down"`
 
 	CloseFilePanel         []string `toml:"close_file_panel"          comment:"file panel control"`
+	CloseOtherPanels       []string `toml:"close_other_panels"`
 	CreateNewFilePanel     []string `toml:"create_new_file_panel"`
 	SplitFilePanel         []string `toml:"split_file_panel"`
 	SyncPanelsToCurrentDir []string `toml:"sync_panels_to_current_dir"`

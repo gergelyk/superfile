@@ -27,7 +27,7 @@ func SidebarRenderer(totalHeight int, totalWidth int, sidebarFocused bool) *rend
 	return r
 }
 
-func FilePanelRenderer(totalHeight int, totalWidth int, filePanelFocused bool) *rendering.Renderer {
+func FilePanelRenderer(totalHeight int, totalWidth int, filePanelFocused bool, primary bool) *rendering.Renderer {
 	cfg := rendering.DefaultRendererConfig(totalHeight, totalWidth)
 
 	cfg.ContentFGColor = common.FilePanelFGColor
@@ -38,6 +38,10 @@ func FilePanelRenderer(totalHeight int, totalWidth int, filePanelFocused bool) *
 	cfg.BorderFGColor = common.FilePanelBorderColor
 	if filePanelFocused {
 		cfg.BorderFGColor = common.FilePanelBorderActiveColor
+	}
+	if primary && !filePanelFocused {
+		// the first panel is the main one, it has its own color unless it is focused
+		cfg.BorderFGColor = common.FilePanelBorderPrimaryColor
 	}
 	cfg.Border = DefaultLipglossBorder()
 	cfg.RendererName += "-filepanel"

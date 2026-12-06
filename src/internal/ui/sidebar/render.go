@@ -32,7 +32,7 @@ func (s *Model) Render(sidebarFocused bool, currentFilePanelLocation string) str
 		}
 		if s.SelectedRemoteLocation() != "" && s.width >= minUnmountHintSidebarWidth {
 			// Esc is the same everywhere, there is no room for it
-			hint = "ctrl+o -> connect | " + renameKey() + " -> rename"
+			hint = "ctrl+o -> connect | ctrl+d -> duplicate | " + renameKey() + " -> rename"
 		}
 		r.SetBorderInfoItems(hint)
 	}

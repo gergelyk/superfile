@@ -217,7 +217,7 @@ func Test_AddRemove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var err error
 			if tt.remove {
-				err = tt.pinnedMgr.Remove(tt.argDir)
+				err = tt.pinnedMgr.Remove(tt.argDir, pDirName)
 			} else {
 				err = tt.pinnedMgr.Add(tt.argDir, "")
 			}
@@ -306,4 +306,21 @@ func Test_Clean(t *testing.T) {
 			assert.Equal(t, tt.expected, cleaned)
 		})
 	}
+}
+
+func Test_Duplicate(t *testing.T) {
+	mgr := PinnedManager{filePath: filepath.Join(t.TempDir(), "pinned.json")}
+	require.NoError(t, utils.InitJSONFile(mgr.filePath))
+	loc := "/.spf-ssh/u@h:22/x"
+	require.NoError(t, mgr.Save([]directory{{Location: loc, Name: "a"}, {Location: "/tmp", Name: "b"}}))
+
+	require.NoError(t, mgr.Duplicate(loc, "a"))
+	require.NoError(t, mgr.Duplicate(loc, "a"))
+	assert.Equal(t, []directory{
+		{Location: loc, Name: "a"}, {Location: loc, Name: "a-copy2"}, {Location: loc, Name: "a-copy"},
+		{Location: "/tmp", Name: "b"},
+	}, mgr.Load())
+
+	require.NoError(t, mgr.Remove(loc, "a-copy"))
+	assert.Len(t, mgr.Load(), 3)
 }
