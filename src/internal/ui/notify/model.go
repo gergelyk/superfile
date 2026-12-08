@@ -81,6 +81,16 @@ func (m *Model) Render(maxWidth int) string {
 		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render("  ")
 		inputKeysText = common.ModalConfirm.Render(" (r) Relative ") + gap +
 			common.ModalConfirm.Render(" (a) Absolute ") + gap + common.ModalCancelInputText
+	case OverwriteAction, OverwriteDirAction:
+		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render(" ")
+		last := common.ModalCancelInputText
+		if m.confirmAction == OverwriteDirAction {
+			last = common.ModalConfirm.Render(" (i) Iterate ") + gap + last
+		}
+		inputKeysText = common.ModalConfirm.Render(" (y) Yes ") + gap +
+			common.ModalConfirm.Render(" (Y) All ") + "\n" +
+			common.ModalConfirm.Render(" (n) No ") + gap +
+			common.ModalConfirm.Render(" (N) None ") + "\n" + last
 	case TransferChoiceAction:
 		gap := lipgloss.NewStyle().Background(common.ModalBGColor).Render("  ")
 		inputKeysText = common.ModalConfirm.Render(" (m) Move ") + gap +
@@ -110,8 +120,9 @@ func (m *Model) Render(maxWidth int) string {
 	if m.wide {
 		return m.renderWide(inputKeysText, maxWidth)
 	}
-	return common.ModalBorderStyle(common.ModalHeight, common.ModalWidth).
-		Render(m.title + "\n\n" + m.content + "\n\n" + inputKeysText)
+	body := m.title + "\n\n" + m.content + "\n\n" + inputKeysText
+	return common.ModalBorderStyle(max(common.ModalHeight, lipgloss.Height(body)+borderRows), common.ModalWidth).
+		Render(body)
 }
 
 const (

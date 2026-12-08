@@ -3,9 +3,12 @@ package internal
 import (
 	"log/slog"
 	"path/filepath"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/yorukot/superfile/src/internal/common"
+	"github.com/yorukot/superfile/src/internal/remote"
 	"github.com/yorukot/superfile/src/internal/ui/metadata"
 	"github.com/yorukot/superfile/src/internal/ui/notify"
 	"github.com/yorukot/superfile/src/internal/ui/processbar"
@@ -44,7 +47,7 @@ func (msg PasteOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	if (msg.state == processbar.Failed || msg.state == processbar.Successful) && m.clipboard.IsCut() {
 		m.clipboard.Reset(false)
 	}
-	m.fileModel.UpdateFilePanelsIfNeeded(true)
+	m.refreshRemotePanels()
 	m.invalidateGitInfo()
 	return nil
 }
@@ -71,6 +74,7 @@ func (msg CreateOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	if msg.state == processbar.Successful {
 		m.focusItem(msg.path)
 	}
+	m.refreshRemotePanels()
 	m.invalidateGitInfo()
 	return nil
 }
@@ -103,8 +107,63 @@ func NewDeleteOperationMsg(state processbar.ProcessState, reqID int) DeleteOpera
 func (msg DeleteOperationMsg) ApplyToModel(m *model) tea.Cmd {
 	// Remove selection
 	m.getFocusedFilePanel().ResetSelected()
+	m.refreshRemotePanels()
 	m.invalidateGitInfo()
 	return nil
+}
+
+// RemoteChangedMsg tells that something was changed on a remote host
+type RemoteChangedMsg struct {
+	BaseMessage
+
+	// renamed is the new location of a renamed item, it gets the cursor
+	renamed string
+}
+
+func (msg RemoteChangedMsg) ApplyToModel(m *model) tea.Cmd {
+	if msg.renamed != "" {
+		for i := range m.fileModel.FilePanels {
+			if panel := &m.fileModel.FilePanels[i]; panel.Location == filepath.Dir(msg.renamed) {
+				panel.TargetFile = filepath.Base(msg.renamed)
+			}
+		}
+	}
+	m.refreshRemotePanels()
+	return nil
+}
+
+// refreshRemotePanels reloads the remote panels after a change. They stay locked until the new
+// content arrives. Local panels are reloaded too.
+func (m *model) refreshRemotePanels() {
+	remote.Invalidate()
+	for i := range m.fileModel.FilePanels {
+		m.fileModel.FilePanels[i].BeginRefresh()
+	}
+	m.fileModel.UpdateFilePanelsIfNeeded(true)
+	m.fileMetaData.SetBlank()
+}
+
+// remoteLocked tells whether the focused panel waits for the reload of a remote directory
+func (m *model) remoteLocked() bool {
+	return m.getFocusedFilePanel().Refreshing()
+}
+
+// allowedWhileRefreshing tells whether the key may be used while a remote directory is reloaded.
+// Only moving the cursor, selecting, switching panels and quitting is allowed.
+func allowedWhileRefreshing(key string) bool {
+	for _, keys := range [][]string{
+		common.Hotkeys.ListUp, common.Hotkeys.ListDown, common.Hotkeys.ListJumpUp, common.Hotkeys.ListJumpDown,
+		common.Hotkeys.PageUp, common.Hotkeys.PageDown, common.Hotkeys.FilePanelSelectAllItem,
+		common.Hotkeys.FilePanelToggleSelectItem, common.Hotkeys.FilePanelToggleSelectItemNext,
+		common.Hotkeys.FilePanelSelectModeItemsSelectUp, common.Hotkeys.FilePanelSelectModeItemsSelectDown,
+		common.Hotkeys.NextFilePanel, common.Hotkeys.PreviousFilePanel, common.Hotkeys.Quit,
+		common.Hotkeys.OpenHelpMenu,
+	} {
+		if slices.Contains(keys, key) {
+			return true
+		}
+	}
+	return key == keyEsc
 }
 
 type ProcessBarUpdateMsg struct {

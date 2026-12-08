@@ -56,6 +56,7 @@ func TestCopy(t *testing.T) {
 		assert.Equal(t, file1, p.getModel().clipboard.GetFirstItem())
 
 		p.SendKey(common.Hotkeys.PasteItems[0])
+		p.SendKey("n")
 		assert.Eventually(t, func() bool {
 			_, err := os.Lstat(filepath.Join(dir2, "file1-1.txt"))
 			return err == nil

@@ -79,6 +79,9 @@ type Model struct {
 	columns            []columnDefinition // columns for rendering
 	// Property is shown in an additional column on the right. Empty means none.
 	Property string
+	// refreshing is set while a remote directory is reloaded after a change, refreshUntil is a safety limit
+	refreshing   bool
+	refreshUntil time.Time
 }
 
 // Record for directory navigation

@@ -19,4 +19,6 @@ const (
 	GitAction
 	RestoreBackupAction
 	GitConfirmAction
+	OverwriteAction
+	OverwriteDirAction
 )

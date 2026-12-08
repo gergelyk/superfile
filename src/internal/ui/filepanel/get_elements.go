@@ -128,7 +128,9 @@ func (m *Model) UpdateElementsIfNeeded(force bool, displayDotFile bool) {
 	m.DotFilesHidden = !displayDotFile
 	if force || !m.shouldSkipPanelUpdate(nowTime) {
 		// Load elements for this panel (with/without search filter)
+		anchor := m.captureAnchor()
 		m.element = m.getElements(displayDotFile)
+		m.restoreAnchor(anchor)
 		// While searching, the columns keep the widths of the whole directory
 		if m.SearchBar.Value() == "" || m.layout.location != m.Location {
 			m.layout.valid = false
@@ -144,6 +146,10 @@ func (m *Model) UpdateElementsIfNeeded(force bool, displayDotFile bool) {
 		// If cursor becomes invalid due to element update, reset
 		if m.ValidateCursorAndRenderIndex() != nil {
 			m.scrollToCursor(0)
+		}
+		if m.refreshing && !m.reloading() {
+			m.refreshing = false
+			m.TargetFile = ""
 		}
 	}
 }

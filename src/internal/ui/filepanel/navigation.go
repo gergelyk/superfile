@@ -99,7 +99,10 @@ func (m *Model) applyTargetFileCursor() {
 	if idx != -1 {
 		m.scrollToCursor(idx)
 	}
-	m.TargetFile = ""
+	// The item may show up only in the data that is being loaded
+	if idx != -1 || !m.reloading() {
+		m.TargetFile = ""
+	}
 }
 
 func (m *Model) ValidateCursorAndRenderIndex() error {

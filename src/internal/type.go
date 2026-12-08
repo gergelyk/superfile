@@ -83,6 +83,7 @@ type model struct {
 	compress        *compressDialog
 	passwordPrompt  *passwordPrompt
 	pendingTransfer *pendingTransfer
+	pendingPaste    *pendingPaste
 	pendingUnpin    string
 	// pendingUnpinName is the name of the bookmark to unpin, as the same location can be bookmarked twice
 	pendingUnpinName string

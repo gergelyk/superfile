@@ -101,6 +101,7 @@ func TestTransferDoesNotOverwrite(t *testing.T) {
 		p := NewTestTeaProgWithEventLoop(t, defaultTestModel(dir1, dir2))
 		p.SendKey("@")
 		p.Send(choice)
+		p.SendKey("n")
 		renamed := filepath.Join(dir2, "file1-1.txt")
 		assert.Eventually(t, func() bool {
 			_, err := os.Lstat(renamed)
@@ -146,4 +147,82 @@ func TestNextHomeCycleDir(t *testing.T) {
 	assert.Equal(t, "/tmp/x", nextHomeCycleDir("/", "/tmp/x"))
 	assert.Equal(t, home, nextHomeCycleDir("/tmp/x", "/tmp/x"))
 	assert.Equal(t, home, nextHomeCycleDir("/", "/"))
+}
+
+func TestTransferOverwriteChoices(t *testing.T) {
+	curTestDir := filepath.Join(testDir, "TestTransferOverwrite")
+	dir1 := filepath.Join(curTestDir, "dir1")
+	dir2 := filepath.Join(curTestDir, "dir2")
+	file1 := filepath.Join(dir1, "file1.txt")
+	existing := filepath.Join(dir2, "file1.txt")
+	for _, tc := range []struct {
+		answer    string
+		content   string
+		srcExists bool
+	}{
+		{"y", "new", false},
+		{"Y", "new", false},
+		{"N", "old", false},
+		{"c", "old", true},
+	} {
+		utils.SetupDirectories(t, curTestDir, dir1, dir2)
+		utils.SetupFilesWithData(t, []byte("new"), file1)
+		utils.SetupFilesWithData(t, []byte("old"), existing)
+		p := NewTestTeaProgWithEventLoop(t, defaultTestModel(dir1, dir2))
+		p.SendKey("@")
+		p.Send(tea.KeyPressMsg{Code: 'm', Text: "m"})
+		p.SendKey(tc.answer)
+		assert.Eventually(t, func() bool {
+			data, err := os.ReadFile(existing)
+			_, srcErr := os.Lstat(file1)
+			return err == nil && string(data) == tc.content && (srcErr == nil) == tc.srcExists
+		}, DefaultTestTimeout, DefaultTestTick, tc.answer)
+		os.RemoveAll(curTestDir)
+	}
+}
+
+func TestTransferIterateDirectoryConflict(t *testing.T) {
+	curTestDir := filepath.Join(testDir, "TestTransferIterate")
+	dir1 := filepath.Join(curTestDir, "dir1")
+	dir2 := filepath.Join(curTestDir, "dir2")
+	srcSub := filepath.Join(dir1, "sub")
+	dstSub := filepath.Join(dir2, "sub")
+	utils.SetupDirectories(t, curTestDir, dir1, dir2, srcSub, dstSub)
+	utils.SetupFilesWithData(t, []byte("new"), filepath.Join(srcSub, "a.txt"), filepath.Join(srcSub, "b.txt"))
+	utils.SetupFilesWithData(t, []byte("old"), filepath.Join(dstSub, "a.txt"), filepath.Join(dstSub, "keep.txt"))
+	p := NewTestTeaProgWithEventLoop(t, defaultTestModel(dir1, dir2))
+	p.SendKey("@")
+	p.Send(tea.KeyPressMsg{Code: 'm', Text: "m"})
+	p.SendKey("i")
+	p.SendKey("n")
+	assert.Eventually(t, func() bool {
+		a, _ := os.ReadFile(filepath.Join(dstSub, "a.txt"))
+		b, _ := os.ReadFile(filepath.Join(dstSub, "b.txt"))
+		k, _ := os.ReadFile(filepath.Join(dstSub, "keep.txt"))
+		_, srcErr := os.Lstat(srcSub)
+		return string(a) == "old" && string(b) == "new" && string(k) == "old" && os.IsNotExist(srcErr)
+	}, DefaultTestTimeout, DefaultTestTick)
+}
+
+func TestTransferIterateScopesNone(t *testing.T) {
+	curTestDir := filepath.Join(testDir, "TestTransferIterateScope")
+	dir1 := filepath.Join(curTestDir, "dir1")
+	dir2 := filepath.Join(curTestDir, "dir2")
+	srcSub := filepath.Join(dir1, "sub")
+	dstSub := filepath.Join(dir2, "sub")
+	utils.SetupDirectories(t, curTestDir, dir1, dir2, srcSub, dstSub)
+	utils.SetupFilesWithData(t, []byte("new"), filepath.Join(srcSub, "a.txt"), filepath.Join(dir1, "z.txt"))
+	utils.SetupFilesWithData(t, []byte("old"), filepath.Join(dstSub, "a.txt"), filepath.Join(dir2, "z.txt"))
+	p := NewTestTeaProgWithEventLoop(t, defaultTestModel(dir1, dir2))
+	p.SendKey("A")
+	p.SendKey("@")
+	p.Send(tea.KeyPressMsg{Code: 'm', Text: "m"})
+	p.SendKey("i")
+	p.SendKey("N")
+	p.SendKey("y")
+	assert.Eventually(t, func() bool {
+		a, _ := os.ReadFile(filepath.Join(dstSub, "a.txt"))
+		z, _ := os.ReadFile(filepath.Join(dir2, "z.txt"))
+		return string(a) == "old" && string(z) == "new"
+	}, DefaultTestTimeout, DefaultTestTick)
 }

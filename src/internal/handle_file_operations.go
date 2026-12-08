@@ -453,7 +453,22 @@ func (m *model) getPasteCmdTo(panelLocation string, copyItems []string, cut bool
 			return NewNotifyModalMsg(notify.New(true, "Invalid paste location", err.Error(), notify.NoAction),
 				reqID)
 		}
-		return m.executePasteOperation(&m.processBarModel, panelLocation, copyItems, cut, reqID)
+		conflicts := findPasteConflicts(panelLocation, copyItems)
+		if len(conflicts) > 0 {
+			return pasteConflictMsg{
+				BaseMessage: BaseMessage{reqID: reqID},
+				pending: &pendingPaste{
+					location:  panelLocation,
+					items:     copyItems,
+					cut:       cut,
+					conflicts: conflicts,
+					overwrite: map[string]bool{},
+					dests:     map[string]string{},
+					reqID:     reqID,
+				},
+			}
+		}
+		return m.executePasteOperation(&m.processBarModel, panelLocation, copyItems, cut, reqID, nil)
 	}
 }
 
@@ -480,8 +495,14 @@ func validatePasteOperation(panelLocation string, copyItems []string, cut bool) 
 }
 
 func pasteSingleItem(filePath string, panelLocation string, cut bool,
-	process *processbar.Process, processBarModel *processbar.Model,
+	process *processbar.Process, processBarModel *processbar.Model, opts *pasteOptions,
 ) (string, error) {
+	panelLocation = opts.destDir(filePath, panelLocation)
+	if opts.overwrites(filePath) {
+		if err := removeForOverwrite(filepath.Join(panelLocation, filepath.Base(filePath))); err != nil {
+			return "overwrite error", err
+		}
+	}
 	if remote.IsPath(filePath) || remote.IsPath(panelLocation) {
 		return "remote paste error", pasteRemote(filePath, panelLocation, cut, process, processBarModel)
 	}
@@ -508,7 +529,7 @@ func pasteSingleItem(filePath string, panelLocation string, cut bool,
 
 func makePasteProcessor(process processbar.Process,
 	processBarModel *processbar.Model,
-	panelLocation string, cut bool,
+	panelLocation string, cut bool, opts *pasteOptions,
 ) processbar.FileListProcessor {
 	processorFunction := func(items []string) (processbar.Process, []string) {
 		notProcessed := make([]string, 0)
@@ -521,7 +542,7 @@ func makePasteProcessor(process processbar.Process,
 				markCancelled(&process)
 				break
 			}
-			errMessage, err := pasteSingleItem(filePath, panelLocation, cut, &process, processBarModel)
+			errMessage, err := pasteSingleItem(filePath, panelLocation, cut, &process, processBarModel, opts)
 
 			process.CurrentFile = filepath.Base(filePath)
 			if errors.Is(err, processbar.ErrCancelled) {
@@ -541,6 +562,7 @@ func makePasteProcessor(process processbar.Process,
 		}
 		if process.State == processbar.InOperation {
 			process.Done = process.Total
+			opts.removeEmptyDirs()
 		}
 		finishProcess(&process, processBarModel)
 		return process, notProcessed
@@ -549,7 +571,7 @@ func makePasteProcessor(process processbar.Process,
 }
 
 func (m *model) executePasteOperation(processBarModel *processbar.Model,
-	panelLocation string, items []string, cut bool, reqID int,
+	panelLocation string, items []string, cut bool, reqID int, opts *pasteOptions,
 ) tea.Msg {
 	if len(items) == 0 {
 		return NewPasteOperationMsg(processbar.Cancelled, reqID)
@@ -570,7 +592,7 @@ func (m *model) executePasteOperation(processBarModel *processbar.Model,
 		return NewPasteOperationMsg(processbar.Failed, reqID)
 	}
 	finalizer := func(state processbar.ProcessState, reqId int) tea.Msg { return NewPasteOperationMsg(state, reqId) }
-	processor := makePasteProcessor(p, processBarModel, panelLocation, cut)
+	processor := makePasteProcessor(p, processBarModel, panelLocation, cut, opts)
 	msg := m.runFileProcessor(processor, finalizer, items, reqID)
 	return msg
 }

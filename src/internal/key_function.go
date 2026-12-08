@@ -525,6 +525,9 @@ func (m *model) notifyModelOpenKey(msg string) tea.Cmd {
 	if m.notifyModel.GetConfirmAction() == notify.TransferChoiceAction {
 		return m.transferChoiceKey(msg)
 	}
+	if a := m.notifyModel.GetConfirmAction(); a == notify.OverwriteAction || a == notify.OverwriteDirAction {
+		return m.overwriteChoiceKey(msg)
+	}
 	if m.notifyModel.GetConfirmAction() == notify.CopyPathAction {
 		return m.copyPathChoiceKey(msg)
 	}
@@ -567,7 +570,8 @@ func (m *model) handleNotifyModelCancel(action notify.ConfirmActionType) tea.Cmd
 	case notify.GitConfirmAction:
 		m.pendingGit = nil
 	case notify.DeleteAction, notify.NoAction, notify.PermanentDeleteAction, notify.SymlinkAction,
-		notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction:
+		notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction, notify.OverwriteAction,
+		notify.OverwriteDirAction:
 		// Do nothing
 	default:
 		slog.Error("Unknown type of action", "action", action)
@@ -599,7 +603,8 @@ func (m *model) handleNotifyModelConfirm(action notify.ConfirmActionType) tea.Cm
 		return m.confirmRestore()
 	case notify.GitConfirmAction:
 		return m.confirmGitPending()
-	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction:
+	case notify.NoAction, notify.SymlinkAction, notify.TransferChoiceAction, notify.CopyPathAction, notify.GitAction,
+		notify.OverwriteAction, notify.OverwriteDirAction:
 		// Ignore
 	default:
 		slog.Error("Unknown type of action", "action", action)

@@ -362,7 +362,7 @@ func (m *model) setFooterComponentSize() {
 
 // Identify the current state of the application m and properly handle the
 // msg keybind pressed
-func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen // dispatcher
+func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen,gocyclo,cyclop // dispatcher
 	slog.Debug("model.handleKeyInput", "msg", msg, "typestr", msg.String(),
 		"code", msg.Code, "text", msg.Text, "mod", msg.Mod)
 	slog.Debug("model.handleKeyInput. model info. ",
@@ -436,6 +436,10 @@ func (m *model) handleKeyInput(msg tea.KeyPressMsg) tea.Cmd { //nolint:funlen //
 	// If help menu is open
 	case m.helpMenu.IsOpen():
 		m.helpMenu.HandleKey(msg.String())
+
+	// The remote directory is being reloaded after a change
+	case m.remoteLocked() && !allowedWhileRefreshing(msg.String()):
+		// Ignore the key
 
 	// Only navigation, the bookmark shortcuts and tab work in the focused sidebar
 	case m.focusPanel == sidebarFocus:

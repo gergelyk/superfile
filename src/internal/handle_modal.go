@@ -181,7 +181,7 @@ func (m *model) confirmRename() tea.Cmd {
 				slog.Error("Error while confirmRename during remote rename", "error", err)
 				return NewNotifyModalMsg(notify.New(true, "Cannot rename", err.Error(), notify.NoAction), reqID)
 			}
-			return remote.UpdatedMsg{}
+			return RemoteChangedMsg{BaseMessage: BaseMessage{reqID: reqID}, renamed: newPath}
 		}
 	} else {
 		rename := os.Rename
@@ -195,6 +195,9 @@ func (m *model) confirmRename() tea.Cmd {
 				m.showNotify("Cannot rename", err.Error(), notify.NoAction)
 			}
 			// Dont return. We have to also reset the panel and model information
+		} else {
+			panel.TargetFile = filepath.Base(newPath)
+			panel.UpdateElementsIfNeeded(true, m.fileModel.DisplayDotFiles)
 		}
 	}
 	m.fileModel.Renaming = false

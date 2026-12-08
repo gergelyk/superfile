@@ -199,7 +199,8 @@ func (m *Model) ToggleDotFile() {
 
 func (m *Model) UpdateFilePanelsIfNeeded(force bool) {
 	for i := range m.FilePanels {
-		m.FilePanels[i].UpdateElementsIfNeeded(force, m.DisplayDotFiles)
+		// A finished reload ends the refresh
+		m.FilePanels[i].UpdateElementsIfNeeded(force || m.FilePanels[i].RefreshFinished(), m.DisplayDotFiles)
 	}
 }
 

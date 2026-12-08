@@ -456,6 +456,7 @@ func TestPasteItem(t *testing.T) {
 
 		// Paste again to test duplicate handling
 		p.SendKey(common.Hotkeys.PasteItems[0])
+		p.SendKey("n")
 
 		// Verify duplicate file with different name
 		verifyDestinationFiles(t, destDir, []string{"duplicate-1.txt"})
