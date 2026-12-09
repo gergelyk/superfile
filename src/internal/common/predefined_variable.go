@@ -31,7 +31,7 @@ const (
 
 const (
 	MinimumHeight = 24
-	MinimumWidth  = 60
+	MinimumWidth  = 56
 
 	// TODO : These are model object properties, not global properties
 	// We are modifying them in the code many time. They need to be part of model struct.
