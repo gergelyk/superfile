@@ -6,6 +6,7 @@ package viewer
 import (
 	"bytes"
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -235,6 +236,16 @@ func register(e entry) (string, error) {
 	return baseURL + "/v/" + token, nil
 }
 
+//go:embed icon.png
+var iconPNG []byte
+
+// handleIcon serves the application icon, used by the window manager for the viewer window.
+func handleIcon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "max-age=86400")
+	_, _ = w.Write(iconPNG)
+}
+
 // startServer must be called with mu held.
 func startServer() error {
 	ln, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // loopback listener
@@ -242,6 +253,7 @@ func startServer() error {
 		return err
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/icon.png", handleIcon)
 	mux.HandleFunc("/v/", handlePage)
 	mux.HandleFunc("/raw/", handleRaw)
 	mux.HandleFunc("/rel/", handleRel)
@@ -593,7 +605,9 @@ func jsonData(s string) string {
 }
 
 func page(title, body string) string {
-	return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>` + html.EscapeString(title) + `</title>
+	return `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="icon" type="image/png" sizes="256x256" href="/icon.png"><title>` + html.EscapeString(
+		title,
+	) + `</title>
 <style>
 body{margin:0;background:#0d1117;color:#c9d1d9;font-family:sans-serif}
 header{position:sticky;top:0;z-index:10;flex:none;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:14px}
@@ -658,7 +672,9 @@ body.has-imgs main{padding-left:156px}
 #hex .bw{color:#79c0ff}
 #hex .bc{color:#ff7b72}
 #hex .bh{color:#ffa657}
-</style></head><body><header>` + html.EscapeString(title) + ` <span style="float:right;color:#8b949e">q / Esc to close</span></header><main>` + body + `</main>` + helpScript + closeScript + minimapScript + `</body></html>`
+</style></head><body><header>` + html.EscapeString(
+		title,
+	) + ` <span style="float:right;color:#8b949e">q / Esc to close</span></header><main>` + body + `</main>` + helpScript + closeScript + minimapScript + `</body></html>`
 }
 
 // editorUI renders the editor picker and the E / F4 handler
@@ -1119,9 +1135,9 @@ func launch(url string) error {
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
-		for _, b := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"} {
+		for _, b := range []string{"google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser"} {
 			if p, err := exec.LookPath(b); err == nil {
-				cmd = exec.Command(p, "--app="+url)
+				cmd = exec.Command(p, append(linuxWindowArgs(p), "--app="+url)...)
 				break
 			}
 		}
@@ -1134,6 +1150,44 @@ func launch(url string) error {
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil
+}
+
+const (
+	windowClass = "spf-viewer"
+	desktopFile = "[Desktop Entry]\nType=Application\nName=Superfile Viewer\nIcon=" + windowClass +
+		"\nStartupWMClass=" + windowClass + "\nNoDisplay=true\nExec=spf\n"
+)
+
+// linuxWindowArgs gives the viewer window its own WM_CLASS, backed by a desktop entry and a 256px icon, so
+// that the window switcher (Alt+Tab) shows a sharp icon. Chromium only reuses the class with its own profile,
+// otherwise the window joins the already running browser. Setup errors only cost the icon.
+func linuxWindowArgs(browser string) []string {
+	args := []string{"--class=" + windowClass, "--no-first-run"}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return args
+	}
+	// A snap browser cannot write to ~/.cache, a separate profile there would silently fall back to the
+	// running browser session and ignore the class.
+	profile := filepath.Join(home, ".cache", "superfile", "viewer-profile")
+	if strings.HasPrefix(browser, "/snap/") || strings.Contains(browser, "/snap/bin/") {
+		profile = filepath.Join(home, "snap", "chromium", "common", "spf-viewer-profile")
+	}
+	args = append(args, "--user-data-dir="+profile)
+	share := filepath.Join(home, ".local", "share")
+	iconDir := filepath.Join(share, "icons", "hicolor", "256x256", "apps")
+	appDir := filepath.Join(share, "applications")
+	if os.MkdirAll(iconDir, 0o750) == nil && os.MkdirAll(appDir, 0o750) == nil {
+		iconPath := filepath.Join(iconDir, windowClass+".png")
+		if cur, rerr := os.ReadFile(iconPath); rerr != nil || !bytes.Equal(cur, iconPNG) {
+			_ = os.WriteFile(iconPath, iconPNG, 0o600)
+			// A stale icon-theme.cache hides the new icon (blank in Alt+Tab).
+			_ = exec.Command("gtk-update-icon-cache", "-f", "-t", //nolint:gosec // fixed args
+				filepath.Join(share, "icons", "hicolor")).Run()
+		}
+		_ = os.WriteFile(filepath.Join(appDir, windowClass+".desktop"), []byte(desktopFile), 0o600)
+	}
+	return args
 }
 
 // outlineScript lists classes, methods and functions of source code with simple per-language patterns.
