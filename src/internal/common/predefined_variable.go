@@ -30,7 +30,7 @@ const (
 )
 
 const (
-	MinimumHeight = 24
+	MinimumHeight = 23
 	MinimumWidth  = 56
 
 	// TODO : These are model object properties, not global properties
