@@ -51,6 +51,10 @@ func LoadConfigFile() {
 		// If config is incorrect we cannot continue. We need to exit
 		utils.PrintlnAndExit(err.Error())
 	}
+
+	if variable.NoGlyphs {
+		Config.Nerdfont = false
+	}
 }
 
 func ValidateConfig(c *ConfigType) error {

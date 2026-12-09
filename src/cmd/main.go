@@ -115,6 +115,12 @@ func Run(content embed.FS) {
 				Value:   false,
 			},
 			noCdFlag(),
+			&cli.BoolFlag{
+				Name:    "no-glyphs",
+				Aliases: []string{"G"},
+				Usage:   "Do not use Nerd Font glyphs (overrides the nerdfont config option)",
+				Value:   false,
+			},
 			&cli.StringFlag{
 				Name:    "config-file",
 				Aliases: []string{"c"},

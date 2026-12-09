@@ -197,7 +197,7 @@ This fork ([gergelyk/superfile](https://github.com/gergelyk/superfile)) adds the
 
 - Go to panel N with `1`-`9`, `0`; `Shift+N` moves or copies the items to panel N
 - New panel next to the focused one, split panel, `=` syncs the other panels
-- Optional parent directory item, remembered cursor position, session restore (`-C`/`--no-cd` to skip)
+- Optional parent directory item, remembered cursor position, session restore (`-C`/`--no-cd` to skip), `-G`/`--no-glyphs` for terminals without Nerd Font
 - Glob filter per panel, three-state `.gitignore` mode, more sort kinds (date created, suffix, sizes on disk), configurable property column
 - File type colors, dimmed suffixes in several layouts, symlink targets, free space in the title, richer metadata (permissions, attributes, size on disk)
 

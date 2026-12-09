@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	CurrentVersion = "v1.7.1-gergelyk.13"
+	CurrentVersion = "v1.7.1-gergelyk.14"
 	// Allowing pre-releases with non production version
 	// Set this to "" for production releases
 	PreReleaseSuffix = ""
@@ -76,6 +76,7 @@ var (
 	FixConfigFile = false
 	LastDir       = ""
 	PrintLastDir  = false
+	NoGlyphs      = false
 )
 
 // Still we are preventing other packages to directly modify them via reassign linter
@@ -115,4 +116,5 @@ func UpdateVarFromCliArgs(c *cli.Command) {
 	FixHotkeys = c.Bool("fix-hotkeys")
 	FixConfigFile = c.Bool("fix-config-file")
 	PrintLastDir = c.Bool("print-last-dir")
+	NoGlyphs = c.Bool("no-glyphs")
 }
